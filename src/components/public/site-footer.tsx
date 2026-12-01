@@ -1,0 +1,150 @@
+import Link from "next/link";
+import { siteConfig, whatsappLink } from "@/lib/site-config";
+import { ArrowRight, Mail, MapPin, Phone } from "./icons";
+
+export function SiteFooter() {
+  const quickLinks = [
+    { label: "Beranda", href: "/" },
+    { label: "Portofolio", href: "/portofolio" },
+    { label: "Layanan & Harga", href: "/layanan" },
+    { label: "Studio", href: "/studio" },
+    { label: "Tentang Kami", href: "/tentang-kami" },
+  ];
+
+  const services = [
+    { label: "Wedding & Pre-wedding", href: "/portofolio/wedding" },
+    { label: "Graduation", href: "/portofolio/graduation" },
+    { label: "Family & Maternity", href: "/portofolio/family" },
+    { label: "Product & Commercial", href: "/portofolio/product" },
+    { label: "Self-Photo Studio", href: "/portofolio/studio" },
+  ];
+
+  return (
+    <footer className="on-dark bg-(--pub-ink-950) text-white/70">
+      <div className="mx-auto w-full max-w-[1200px] px-6 py-16 md:px-10 md:py-20">
+        <div className="grid gap-10 md:grid-cols-3 lg:grid-cols-5">
+          <div>
+            <p className="flex flex-wrap items-baseline gap-2">
+              <span className="text-[13px] font-medium uppercase tracking-[0.22em] text-white">
+                Lenscraft
+              </span>
+              <span className="text-[9px] uppercase tracking-[0.2em] text-white/55">Photography</span>
+            </p>
+            <p className="mt-4 text-[13px] leading-[1.65]">
+              Studio fotografi di Jakarta sejak 2016. Lebih dari 400 sesi pengantin, keluarga,
+              wisuda, dan brand.
+            </p>
+          </div>
+
+          <nav aria-label="Tautan cepat">
+            <h2 className="text-[11px] font-medium uppercase tracking-[0.2em] text-white">
+              Quick Links
+            </h2>
+            <ul className="mt-4 flex flex-col gap-2.5 text-[13px]">
+              {quickLinks.map((item) => (
+                <li key={item.href}>
+                  <Link href={item.href} className="transition-colors hover:text-white">
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <nav aria-label="Layanan">
+            <h2 className="text-[11px] font-medium uppercase tracking-[0.2em] text-white">Layanan</h2>
+            <ul className="mt-4 flex flex-col gap-2.5 text-[13px]">
+              {services.map((item) => (
+                <li key={item.href}>
+                  <Link href={item.href} className="transition-colors hover:text-white">
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <nav aria-label="Media sosial">
+            <h2 className="text-[11px] font-medium uppercase tracking-[0.2em] text-white">
+              Ikuti Kami
+            </h2>
+            <ul className="mt-4 flex flex-col gap-2.5 text-[13px]">
+              {siteConfig.socials.map((item) => (
+                <li key={item.label}>
+                  <a
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="transition-colors hover:text-white"
+                  >
+                    {item.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <div>
+            <h2 className="text-[11px] font-medium uppercase tracking-[0.2em] text-white">
+              Hubungi Kami
+            </h2>
+            <ul className="mt-4 flex flex-col gap-3 text-[13px]">
+              <li className="flex items-start gap-2.5">
+                <Mail className="mt-0.5 size-4 shrink-0" />
+                <a href={`mailto:${siteConfig.email}`} className="hover:text-white">
+                  {siteConfig.email}
+                </a>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <Phone className="mt-0.5 size-4 shrink-0" />
+                <a
+                  href={whatsappLink("Halo Lenscraft, saya ingin bertanya soal sesi foto.")}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-white"
+                >
+                  {siteConfig.whatsappDisplay}
+                </a>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <MapPin className="mt-0.5 size-4 shrink-0" />
+                <span>
+                  {siteConfig.address.street}, {siteConfig.address.locality}{" "}
+                  {siteConfig.address.postalCode}
+                </span>
+              </li>
+            </ul>
+            <Link
+              href="/kontak"
+              className="mt-4 inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.12em] text-(--pub-copper-300) hover:text-white"
+            >
+              Kontak & lokasi
+              <ArrowRight className="size-3.5" />
+            </Link>
+          </div>
+        </div>
+
+        <div className="mt-14 flex flex-col gap-4 border-t border-white/10 pt-6 text-center text-xs text-white/50 md:flex-row md:items-center md:justify-between md:text-left">
+          <p>© 2026 {siteConfig.legalName}. Semua hak dilindungi.</p>
+          <ul className="flex flex-wrap justify-center gap-4 md:justify-end">
+            <li>
+              <Link href="/syarat-ketentuan" className="hover:text-white">
+                Syarat & Ketentuan
+              </Link>
+            </li>
+            <li>
+              <Link href="/kebijakan-privasi" className="hover:text-white">
+                Kebijakan Privasi
+              </Link>
+            </li>
+            <li>
+              <Link href="/faq" className="hover:text-white">
+                FAQ
+              </Link>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </footer>
+  );
+}

@@ -3,24 +3,249 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+
+  /* Public (DESIGN-SYSTEM.md §10.1) */
+  --pub-ink-950: #0e0d0c;
+  --pub-ink-900: #161412;
+  --pub-ink-800: #221f1c;
+  --pub-sand-50: #fbfaf8;
+  --pub-sand-100: #f5f2ee;
+  --pub-sand-200: #e6e0d8;
+  --pub-copper-300: #d3a883;
+  --pub-copper-500: #b8855c;
+  --pub-copper-600: #a2704a;
+  --pub-copper-700: #84573a;
+  --pub-copper-50: #f7f0e8;
+  --pub-text-on-dark: #ffffff;
+  --pub-text-on-dark-muted: rgba(255, 255, 255, 0.72);
+  --pub-text-on-light: #161412;
+  --pub-text-on-light-muted: #6b645d;
+  --pub-ink-700: #3a3631;
+  --pub-border-strong: #9a9288;
+  --pub-success: #2f7d55;
+  --pub-success-bg: #eaf4ee;
+  --pub-error: #b3362d;
+  --pub-error-bg: #fbecea;
+  --pub-warning: #9a6200;
+
+  /* Dashboard (DESIGN-DASHBOARD.md §2) */
+  --dash-bg: #ececec;
+  --dash-surface: #ffffff;
+  --dash-surface-muted: #f4f4f3;
+  --dash-surface-sunken: #eaeae8;
+  --dash-border: #e4e4e1;
+  --dash-border-strong: #b9b9b4;
+  --dash-ink: #1a1a18;
+  --dash-text-secondary: #5e5e5a;
+  --dash-text-tertiary: #76766f;
+  --dash-text-on-brand: #ffffff;
+  --dash-brand-50: #fdeee8;
+  --dash-brand-400: #f47b4f;
+  --dash-brand-500: #f15a29;
+  --dash-brand-600: #d94818;
+  --dash-brand-700: #c23e12;
+  --dash-gradient-brand: linear-gradient(135deg, #cc4816 0%, #b03c11 100%);
+  --dash-success: #1fa971;
+  --dash-success-text: #12784b;
+  --dash-success-bg: #e6f6ee;
+  --dash-danger: #e5484d;
+  --dash-danger-text: #c4282d;
+  --dash-danger-bg: #fdecec;
+  --dash-warning: #f5a524;
+  --dash-warning-text: #9a6200;
+  --dash-warning-bg: #fef4e0;
+  --dash-info: #3b6fe0;
+  --dash-info-text: #2f5bc4;
+  --dash-info-bg: #e8effd;
+  --dash-neutral: #9a9a95;
+  --dash-neutral-text: #5e5e5a;
+  --dash-neutral-bg: #efefed;
+  --cat-wedding: #f15a29;
+  --cat-graduation: #3b6fe0;
+  --cat-family: #1fa971;
+  --cat-product: #7c5ce0;
+  --cat-selfphoto: #d99a12;
+  --dash-radius-shell: 32px;
+  --dash-radius-card: 24px;
+  --dash-radius-btn: 20px;
+  --dash-radius-inner: 16px;
+  --dash-radius-sm: 10px;
+  --dash-radius-pill: 999px;
+  --dash-shadow-sm: 0 1px 2px rgba(20, 20, 18, 0.04);
+  --dash-shadow-pop: 0 12px 32px rgba(20, 20, 18, 0.12);
+  --dash-shadow-modal: 0 24px 64px rgba(20, 20, 18, 0.2);
+  --dash-scrim: rgba(14, 14, 12, 0.48);
+  --dash-hatch-brand: repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.55) 0 2px,
+      transparent 2px 6px
+    ),
+    var(--dash-brand-500);
+  --dash-hatch-muted: repeating-linear-gradient(135deg, #d4d4d0 0 2px, transparent 2px 6px);
+
+  /* Motion (DESIGN-PUBLIC.md §3.6) */
+  --dur-fast: 150ms;
+  --dur-base: 250ms;
+  --dur-slow: 600ms;
+  --dur-reveal: 700ms;
+
+  /* Public overlays (DESIGN-PUBLIC.md §3.5) */
+  --pub-overlay-hero: linear-gradient(
+    90deg,
+    rgba(10, 9, 8, 0.78) 0%,
+    rgba(10, 9, 8, 0.35) 55%,
+    rgba(10, 9, 8, 0) 100%
+  );
+  --pub-overlay-hero-top: linear-gradient(
+    180deg,
+    rgba(10, 9, 8, 0.6) 0%,
+    rgba(10, 9, 8, 0) 28%
+  );
+  --pub-overlay-card: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0) 45%,
+    rgba(0, 0, 0, 0.78) 100%
+  );
+  --pub-overlay-lightbox: rgba(10, 9, 8, 0.94);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: var(--font-sans), system-ui, sans-serif;
+  --font-display: var(--font-display), Georgia, serif;
+  --font-script: var(--font-script), cursive;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* Native controls and scrollbars follow the chosen theme, not the OS one. */
+html {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Scroll reveal. Gated on `scripting: enabled` so nothing is ever hidden when JS
+   is off; browsers without the feature skip the effect and show content. */
+@media screen and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .reveal-on-scroll {
+    opacity: 0;
+    transform: translateY(20px);
+    transition:
+      opacity var(--dur-reveal) cubic-bezier(0.16, 1, 0.3, 1),
+      transform var(--dur-reveal) cubic-bezier(0.16, 1, 0.3, 1);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+  .reveal-on-scroll[data-revealed="true"] {
+    opacity: 1;
+    transform: none;
+  }
+  .reveal {
+    animation: reveal-in var(--dur-reveal) cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+dialog::backdrop {
+  background: var(--pub-overlay-lightbox);
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--pub-copper-700);
+  outline-offset: 2px;
+}
+
+.on-dark :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline-color: var(--pub-copper-500);
+}
+
+/* Dashboard dark mode — DESIGN-DASHBOARD.md §2.2 */
+[data-theme="dark"] {
+  --dash-bg: #0d0d0c;
+  --dash-surface: #181816;
+  --dash-surface-muted: #222220;
+  --dash-surface-sunken: #2a2a27;
+  --dash-border: #2e2e2b;
+  --dash-border-strong: #5a5a55;
+  --dash-ink: #f4f4f2;
+  --dash-text-secondary: #b4b4ae;
+  --dash-text-tertiary: #8f8f89;
+  --dash-brand-700: #ff8a5e;
+  --dash-success-text: #4fd08f;
+  --dash-danger-text: #ff7a7e;
+  --dash-warning-text: #f7c15a;
+  --dash-info-text: #7fa4ff;
+  --dash-neutral-text: #b4b4ae;
+  --dash-success-bg: rgba(31, 169, 113, 0.16);
+  --dash-danger-bg: rgba(229, 72, 77, 0.16);
+  --dash-warning-bg: rgba(245, 165, 36, 0.16);
+  --dash-info-bg: rgba(59, 111, 224, 0.16);
+  --dash-neutral-bg: rgba(154, 154, 149, 0.16);
+  --dash-brand-50: rgba(241, 90, 41, 0.16);
+  --dash-shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --dash-hatch-muted: repeating-linear-gradient(135deg, #3a3a36 0 2px, transparent 2px 6px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --dash-bg: #0d0d0c;
+    --dash-surface: #181816;
+    --dash-surface-muted: #222220;
+    --dash-surface-sunken: #2a2a27;
+    --dash-border: #2e2e2b;
+    --dash-border-strong: #5a5a55;
+    --dash-ink: #f4f4f2;
+    --dash-text-secondary: #b4b4ae;
+    --dash-text-tertiary: #8f8f89;
+    --dash-brand-700: #ff8a5e;
+    --dash-success-text: #4fd08f;
+    --dash-danger-text: #ff7a7e;
+    --dash-warning-text: #f7c15a;
+    --dash-info-text: #7fa4ff;
+    --dash-neutral-text: #b4b4ae;
+    --dash-success-bg: rgba(31, 169, 113, 0.16);
+    --dash-danger-bg: rgba(229, 72, 77, 0.16);
+    --dash-warning-bg: rgba(245, 165, 36, 0.16);
+    --dash-info-bg: rgba(59, 111, 224, 0.16);
+    --dash-neutral-bg: rgba(154, 154, 149, 0.16);
+    --dash-brand-50: rgba(241, 90, 41, 0.16);
+    --dash-shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5);
+    --dash-hatch-muted: repeating-linear-gradient(135deg, #3a3a36 0 2px, transparent 2px 6px);
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-focus:focus-visible {
+  outline: 2px solid var(--dash-ink);
+  outline-offset: 2px;
+}
+
+[data-theme="dark"] :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline-color: var(--dash-brand-700);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

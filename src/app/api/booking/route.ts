@@ -1,0 +1,105 @@
+import { NextResponse } from "next/server";
+import {
+  BOOKING_CONFIG,
+  bookingFormSchema,
+  normaliseWa,
+  priceOf,
+} from "@/lib/booking";
+import { createBooking, getAvailability, suggestFreeSlots } from "@/lib/booking-store";
+import { ADDONS, packageById } from "@/lib/packages";
+import { clientKey, rateLimit } from "@/lib/rate-limit";
+import { notifyStudio } from "@/lib/notify";
+
+export type CreateResult =
+  | { ok: true; kode: string; total: number; dp: number }
+  | {
+      ok: false;
+      errors?: Record<string, string>;
+      message?: string;
+      conflict?: { slots: string[] };
+    };
+
+/** POST /api/booking — the server re-checks availability against the database
+ *  before writing, so a stale tab can never double-book a slot. */
+export async function POST(request: Request) {
+  if (!(await rateLimit(`booking:${clientKey(request)}`, 10, 3600))) {
+    return NextResponse.json(
+      { ok: false, message: "Terlalu banyak percobaan booking. Coba lagi nanti." },
+      { status: 429 },
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ ok: false, message: "Body harus JSON." }, { status: 400 });
+  }
+
+  const parsed = bookingFormSchema.safeParse(body);
+  if (!parsed.success) {
+    const errors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] ?? "");
+      if (typeof key === "string" && !errors[key]) errors[key] = issue.message;
+    }
+    return NextResponse.json({ ok: false, errors }, { status: 422 });
+  }
+
+  const data = parsed.data;
+
+  // Honeypot: accept silently so bots get no signal.
+  if (data.honeypot) {
+    const kode = `BKG-${String(Math.floor(Math.random() * 1_000_000)).padStart(6, "0")}`;
+    return NextResponse.json({ ok: true, kode, total: 0, dp: 0 });
+  }
+
+  const pkg = packageById(data.paket);
+  if (!pkg) {
+    return NextResponse.json(
+      { ok: false, errors: { paket: "Paket tidak ditemukan." } },
+      { status: 422 },
+    );
+  }
+
+  try {
+    const availability = await getAvailability(data.tanggal, data.paket, data.ruang);
+    const slot = availability.slots.find((entry) => entry.waktu === data.waktu);
+    if (!slot || slot.status !== "TERSEDIA") {
+      const suggestions = await suggestFreeSlots(data.tanggal, data.paket, data.ruang, data.waktu);
+      return NextResponse.json(
+        {
+          ok: false,
+          conflict: { slots: suggestions },
+          message: slot
+            ? `Slot ${data.waktu} sudah tidak tersedia.`
+            : `Slot ${data.waktu} di luar jam operasional.`,
+        },
+        { status: 409 },
+      );
+    }
+
+    const addonTotal = ADDONS.filter((addon) => data.addons.includes(addon.id)).reduce(
+      (sum, addon) => sum + addon.harga,
+      0,
+    );
+    const { total, dp } = priceOf(pkg, addonTotal);
+
+    const kode = await createBooking(
+      { ...data, whatsapp: normaliseWa(data.whatsapp) },
+      pkg,
+      { total, dp },
+    );
+
+    await notifyStudio(
+      `Booking baru ${kode}: ${data.nama} — ${pkg.nama}, ${data.tanggal} ${data.waktu} (${data.ruang}). Total Rp ${total.toLocaleString("id-ID")}, DP Rp ${dp.toLocaleString("id-ID")}.`,
+    );
+
+    return NextResponse.json({ ok: true, kode, total, dp, holdMinutes: BOOKING_CONFIG.holdMinutes });
+  } catch {
+    return NextResponse.json(
+      { ok: false, message: "Booking gagal disimpan. Coba lagi beberapa saat." },
+      { status: 500 },
+    );
+  }
+}

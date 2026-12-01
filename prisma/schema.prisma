@@ -1,0 +1,376 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  OWNER
+  STAFF
+  EDITOR
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  REJECTED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  UNPAID
+  DP_PAID
+  PAID
+  REFUNDED
+}
+
+enum PaymentMethod {
+  TRANSFER
+  CASH
+  VA
+  EWALLET
+  QRIS
+  CARD
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  OVERDUE
+  VOID
+}
+
+enum ContentStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum MessageStatus {
+  NEW
+  REPLIED
+  ARCHIVED
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  HIDDEN
+}
+
+enum JobStatus {
+  DRAFT
+  OPEN
+  CLOSED
+}
+
+enum ApplicantStatus {
+  SCREENING
+  TEST
+  INTERVIEW
+  OFFER
+  HIRED
+  REJECTED
+}
+
+enum MediaKind {
+  PHOTO
+  LOGO
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         UserRole  @default(STAFF)
+  isActive     Boolean   @default(true)
+  failedLogins Int       @default(0)
+  lockedUntil  DateTime?
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  posts        Post[]
+  logs         ActivityLog[]
+
+  @@map("users")
+}
+
+model Client {
+  id        String   @id @default(cuid())
+  nama      String
+  email     String   @unique
+  whatsapp  String
+  alamat    String?
+  catatan   String?
+  tags      String[] @default([])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  bookings  Booking[]
+
+  @@index([nama])
+  @@map("clients")
+}
+
+model Booking {
+  id            String        @id @default(cuid())
+  kode          String        @unique
+  clientId      String?
+  client        Client?       @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  // Snapshot of the contact at booking time, so edits to a client never rewrite history.
+  nama          String
+  email         String
+  whatsapp      String
+
+  paketId       String
+  paketNama     String
+  kategori      String
+  tanggal       DateTime      @db.Date
+  waktu         String
+  ruang         String
+  jumlahOrang   Int           @default(2)
+  addons        Json          @default("[]")
+  total         Int
+  dp            Int
+  status        BookingStatus @default(PENDING)
+  paymentStatus PaymentStatus @default(UNPAID)
+  catatan       String?
+  kodePromo     String?
+
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  payments      Payment[]
+  invoice       Invoice?
+  logs          ActivityLog[]
+
+  @@index([tanggal])
+  @@index([status])
+  @@index([clientId])
+  @@map("bookings")
+}
+
+model Payment {
+  id        String        @id @default(cuid())
+  bookingId String
+  booking   Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  jumlah    Int
+  metode    PaymentMethod @default(TRANSFER)
+  tanggal   DateTime      @default(now())
+  catatan   String?
+  buktiUrl  String?
+  createdAt DateTime      @default(now())
+
+  @@index([bookingId])
+  @@map("payments")
+}
+
+model Invoice {
+  id         String        @id @default(cuid())
+  nomor      String        @unique
+  bookingId  String        @unique
+  booking    Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  total      Int
+  terbayar   Int           @default(0)
+  jatuhTempo DateTime
+  status     InvoiceStatus @default(DRAFT)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@map("invoices")
+}
+
+model Gallery {
+  id          String       @id @default(cuid())
+  judul       String
+  slug        String       @unique
+  kategori    String
+  deskripsi   String?
+  sampul      String?
+  status      ContentStatus @default(DRAFT)
+  publishedAt DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  photos      Photo[]
+
+  @@index([kategori])
+  @@map("galleries")
+}
+
+model Photo {
+  id        String   @id @default(cuid())
+  galleryId String
+  gallery   Gallery  @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  src       String
+  alt       String
+  caption   String?
+  width     Int      @default(1600)
+  height    Int      @default(2000)
+  urutan    Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([galleryId, urutan])
+  @@map("photos")
+}
+
+model Message {
+  id        String        @id @default(cuid())
+  nama      String
+  email     String
+  subjek    String
+  pesan     String
+  status    MessageStatus @default(NEW)
+  createdAt DateTime      @default(now())
+  repliedAt DateTime?
+
+  @@index([status, createdAt])
+  @@map("messages")
+}
+
+model Testimonial {
+  id          String       @id @default(cuid())
+  nama        String
+  sesi        String
+  kutipan     String
+  rating      Int          @default(5)
+  status      ReviewStatus @default(PENDING)
+  tampilDiHome Boolean     @default(false)
+  createdAt   DateTime     @default(now())
+
+  @@index([status])
+  @@map("testimonials")
+}
+
+model Brand {
+  id        String   @id @default(cuid())
+  nama      String
+  sektor    String?
+  logoUrl   String
+  studiKasus String?
+  hasil     String?
+  urutan    Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@map("brands")
+}
+
+model Post {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  judul       String
+  kategori    String
+  ringkas     String
+  isi         Json
+  sampul      String
+  sampulAlt   String
+  status      ContentStatus @default(DRAFT)
+  publishedAt DateTime?
+  penulisId   String?
+  penulis     User?         @relation(fields: [penulisId], references: [id], onDelete: SetNull)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([status, publishedAt])
+  @@map("posts")
+}
+
+model Job {
+  id          String         @id @default(cuid())
+  slug        String         @unique
+  posisi      String
+  tipe        String
+  lokasi      String
+  ditutup     DateTime
+  ringkas     String
+  deskripsi   String
+  status      JobStatus      @default(OPEN)
+  createdAt   DateTime       @default(now())
+
+  applicants  Applicant[]
+
+  @@map("jobs")
+}
+
+model Applicant {
+  id         String          @id @default(cuid())
+  jobId      String
+  job        Job             @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  nama       String
+  email      String
+  whatsapp   String
+  portofolio String?
+  pesan      String?
+  cvUrl      String?
+  status     ApplicantStatus @default(SCREENING)
+  createdAt  DateTime        @default(now())
+
+  @@index([jobId, status])
+  @@map("applicants")
+}
+
+model BlockedDate {
+  id        String   @id @default(cuid())
+  tanggal   DateTime @db.Date
+  alasan    String
+  createdAt DateTime @default(now())
+
+  @@unique([tanggal])
+  @@map("blocked_dates")
+}
+
+model SiteSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@map("site_settings")
+}
+
+model MediaAsset {
+  id        String    @id @default(cuid())
+  kind      MediaKind @default(PHOTO)
+  url       String
+  alt       String    @default("")
+  caption   String?
+  width     Int       @default(1600)
+  height    Int       @default(2000)
+  createdAt DateTime  @default(now())
+
+  @@index([kind])
+  @@map("media_assets")
+}
+
+model ActivityLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorNama  String
+  aksi       String
+  entitas    String
+  entitasId  String?
+  meta       Json?
+  bookingId  String?
+  booking    Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([bookingId])
+  @@map("activity_logs")
+}

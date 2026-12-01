@@ -1,0 +1,144 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { getAvailability } from "@/lib/booking-store";
+import { RESCHEDULE_CONFIG, rescheduleBlockedReason } from "@/lib/booking";
+import { clientKey, rateLimit } from "@/lib/rate-limit";
+import { notifyStudio } from "@/lib/notify";
+
+const kodeSchema = z.string().regex(/^BKG-\d{6}$/, "Format kode booking tidak valid.");
+const lookupSchema = z.object({ kode: kodeSchema, email: z.email("Format email tidak valid.") });
+const moveSchema = lookupSchema.extend({
+  tanggal: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal tidak valid."),
+  waktu: z.string().regex(/^\d{2}:\d{2}$/, "Format waktu tidak valid."),
+});
+
+const dayOf = (date: Date) => date.toISOString().slice(0, 10);
+
+function tooMany() {
+  return NextResponse.json(
+    { ok: false, message: "Terlalu banyak percobaan. Coba lagi nanti." },
+    { status: 429 },
+  );
+}
+
+/** GET /api/booking/reschedule?kode=&email= — booking detail for the move form.
+ *  Code + email together act as the credential; both are required. */
+export async function GET(request: Request) {
+  if (!(await rateLimit(`reschedule-lookup:${clientKey(request)}`, 20, 3600))) return tooMany();
+
+  const url = new URL(request.url);
+  const parsed = lookupSchema.safeParse({
+    kode: url.searchParams.get("kode") ?? "",
+    email: url.searchParams.get("email") ?? "",
+  });
+  if (!parsed.success) {
+    return NextResponse.json({ ok: false, message: "Kode booking dan email wajib diisi." }, { status: 400 });
+  }
+
+  const booking = await prisma.booking.findUnique({ where: { kode: parsed.data.kode } });
+  if (!booking || booking.email.toLowerCase() !== parsed.data.email.toLowerCase()) {
+    return NextResponse.json(
+      { ok: false, message: "Kode booking dan email tidak cocok." },
+      { status: 404 },
+    );
+  }
+
+  const tanggal = dayOf(booking.tanggal);
+  return NextResponse.json({
+    ok: true,
+    booking: {
+      kode: booking.kode,
+      nama: booking.nama,
+      paketId: booking.paketId,
+      paketNama: booking.paketNama,
+      ruang: booking.ruang,
+      tanggal,
+      waktu: booking.waktu,
+    },
+    blockedReason: rescheduleBlockedReason(booking.status, tanggal, booking.waktu),
+  });
+}
+
+/** POST /api/booking/reschedule — free, once, at least 48 hours before the session. */
+export async function POST(request: Request) {
+  if (!(await rateLimit(`reschedule:${clientKey(request)}`, 10, 3600))) return tooMany();
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ ok: false, message: "Body harus JSON." }, { status: 400 });
+  }
+
+  const parsed = moveSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { ok: false, message: parsed.error.issues[0]?.message ?? "Data tidak valid." },
+      { status: 422 },
+    );
+  }
+  const data = parsed.data;
+
+  const booking = await prisma.booking.findUnique({ where: { kode: data.kode } });
+  if (!booking || booking.email.toLowerCase() !== data.email.toLowerCase()) {
+    return NextResponse.json(
+      { ok: false, message: "Kode booking dan email tidak cocok." },
+      { status: 404 },
+    );
+  }
+
+  const currentTanggal = dayOf(booking.tanggal);
+  const blocked = rescheduleBlockedReason(booking.status, currentTanggal, booking.waktu);
+  if (blocked) return NextResponse.json({ ok: false, message: blocked }, { status: 409 });
+
+  const used = await prisma.activityLog.count({
+    where: { bookingId: booking.id, aksi: { startsWith: "Jadwal ulang" } },
+  });
+  if (used >= RESCHEDULE_CONFIG.maxPerBooking) {
+    return NextResponse.json(
+      { ok: false, message: "Jadwal ulang hanya bisa dilakukan satu kali." },
+      { status: 409 },
+    );
+  }
+
+  if (data.tanggal === currentTanggal && data.waktu === booking.waktu) {
+    return NextResponse.json(
+      { ok: false, message: "Pilih tanggal atau jam yang berbeda dari jadwal sekarang." },
+      { status: 409 },
+    );
+  }
+
+  const availability = await getAvailability(data.tanggal, booking.paketId, booking.ruang, booking.id);
+  const slot = availability.slots.find((entry) => entry.waktu === data.waktu);
+  if (!slot || slot.status !== "TERSEDIA") {
+    return NextResponse.json(
+      {
+        ok: false,
+        message: availability.closed
+          ? availability.closed
+          : `Slot ${data.waktu} sudah tidak tersedia.`,
+      },
+      { status: 409 },
+    );
+  }
+
+  await prisma.booking.update({
+    where: { id: booking.id },
+    data: { tanggal: new Date(`${data.tanggal}T00:00:00.000Z`), waktu: data.waktu },
+  });
+  await prisma.activityLog.create({
+    data: {
+      actorNama: "Situs",
+      aksi: `Jadwal ulang ke ${data.tanggal} ${data.waktu}`,
+      entitas: "Booking",
+      entitasId: booking.id,
+      bookingId: booking.id,
+    },
+  });
+  await notifyStudio(
+    `Jadwal ulang ${booking.kode} (${booking.nama}): ${currentTanggal} ${booking.waktu} → ${data.tanggal} ${data.waktu}.`,
+  );
+
+  return NextResponse.json({ ok: true, tanggal: data.tanggal, waktu: data.waktu });
+}

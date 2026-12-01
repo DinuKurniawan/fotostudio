@@ -1,0 +1,342 @@
+[
+  {
+    "id": "wedding-essential",
+    "kategori": "wedding",
+    "nama": "Essential",
+    "harga": 6500000,
+    "hargaCoret": null,
+    "durasiMenit": 480,
+    "fotoEdit": 300,
+    "cetak": [{ "ukuran": "8R", "jumlah": 10 }, { "ukuran": "Album 20 hlm", "jumlah": 1 }],
+    "kostum": 2,
+    "maxOrang": 6,
+    "fasilitas": [
+      { "label": "2 fotografer", "ada": true },
+      { "label": "Arahan pose & rundown", "ada": true },
+      { "label": "Edit warna & retouch", "ada": true },
+      { "label": "Album cetak", "ada": true },
+      { "label": "Video highlight", "ada": false },
+      { "label": "Make-up artist (MUA)", "ada": false },
+      { "label": "Galeri online privat", "ada": true }
+    ],
+    "populer": false,
+    "promoBerakhir": null
+  },
+  {
+    "id": "wedding-signature",
+    "kategori": "wedding",
+    "nama": "Signature",
+    "harga": 12000000,
+    "hargaCoret": null,
+    "durasiMenit": 600,
+    "fotoEdit": 500,
+    "cetak": [{ "ukuran": "16R", "jumlah": 2 }, { "ukuran": "Album 30 hlm", "jumlah": 1 }],
+    "kostum": 3,
+    "maxOrang": 10,
+    "fasilitas": [
+      { "label": "2 fotografer", "ada": true },
+      { "label": "Arahan pose & rundown", "ada": true },
+      { "label": "Edit warna & retouch", "ada": true },
+      { "label": "Album cetak", "ada": true },
+      { "label": "Video highlight", "ada": true },
+      { "label": "Make-up artist (MUA)", "ada": false },
+      { "label": "Galeri online privat", "ada": true }
+    ],
+    "populer": true,
+    "promoBerakhir": null
+  },
+  {
+    "id": "wedding-full-day",
+    "kategori": "wedding",
+    "nama": "Full Day",
+    "harga": 18500000,
+    "hargaCoret": 21000000,
+    "durasiMenit": 720,
+    "fotoEdit": 700,
+    "cetak": [{ "ukuran": "16R", "jumlah": 4 }, { "ukuran": "Album premium 40 hlm", "jumlah": 1 }],
+    "kostum": 4,
+    "maxOrang": 15,
+    "fasilitas": [
+      { "label": "2 fotografer", "ada": true },
+      { "label": "Arahan pose & rundown", "ada": true },
+      { "label": "Edit warna & retouch", "ada": true },
+      { "label": "Album cetak", "ada": true },
+      { "label": "Video highlight", "ada": true },
+      { "label": "Make-up artist (MUA)", "ada": true },
+      { "label": "Galeri online privat", "ada": true }
+    ],
+    "populer": false,
+    "promoBerakhir": "2026-12-31T23:59:59+07:00"
+  },
+
+  {
+    "id": "graduation-personal",
+    "kategori": "graduation",
+    "nama": "Personal",
+    "harga": 750000,
+    "hargaCoret": null,
+    "durasiMenit": 45,
+    "fotoEdit": 10,
+    "cetak": [{ "ukuran": "8R", "jumlah": 1 }],
+    "kostum": 1,
+    "maxOrang": 1,
+    "fasilitas": [
+      { "label": "Sesi studio", "ada": true },
+      { "label": "Foto keluarga", "ada": false },
+      { "label": "Edit warna & retouch", "ada": true },
+      { "label": "Cetak 8R", "ada": true },
+      { "label": "Album mini", "ada": false },
+      { "label": "Galeri online privat", "ada": true }
+    ],
+    "populer": false,
+    "promoBerakhir": null
+  },
+  {
+    "id": "graduation-squad",
+    "kategori": "graduation",
+    "nama": "Campus Squad",
+    "harga": 1500000,
+    "hargaCoret": null,
+    "durasiMenit": 90,
+    "fotoEdit": 30,
+    "cetak": [{ "ukuran": "8R", "jumlah": 5 }],
+    "kostum": 2,
+    "maxOrang": 5,
+    "fasilitas": [
+      { "label": "Sesi studio", "ada": true },
+      { "label": "Foto keluarga", "ada": true },
+      { "label": "Edit warna & retouch", "ada": true },
+      { "label": "Cetak 8R", "ada": true },
+      { "label": "Album mini", "ada": false },
+      { "label": "Galeri online privat", "ada": true }
+    ],
+    "populer": true,
+    "promoBerakhir": null
+  },
+  {
+    "id": "graduation-studio",
+    "kategori": "graduation",
+    "nama": "Studio & Print",
+    "harga": 2250000,
+    "hargaCoret": null,
+    "durasiMenit": 120,
+    "fotoEdit": 40,
+    "cetak": [{ "ukuran": "8R", "jumlah": 6 }, { "ukuran": "Album mini 10 hlm", "jumlah": 1 }],
+    "kostum": 3,
+    "maxOrang": 6,
+    "fasilitas": [
+      { "label": "Sesi studio", "ada": true },
+      { "label": "Foto keluarga", "ada": true },
+      { "label": "Edit warna & retouch", "ada": true },
+      { "label": "Cetak 8R", "ada": true },
+      { "label": "Album mini", "ada": true },
+      { "label": "Galeri online privat", "ada": true }
+    ],
+    "populer": false,
+    "promoBerakhir": null
+  },
+
+  {
+    "id": "family-maternity",
+    "kategori": "family",
+    "nama": "Maternity",
+    "harga": 1250000,
+    "hargaCoret": null,
+    "durasiMenit": 60,
+    "fotoEdit": 15,
+    "cetak": [{ "ukuran": "8R", "jumlah": 2 }],
+    "kostum": 2,
+    "maxOrang": 4,
+    "fasilitas": [
+      { "label": "Sesi studio / luar ruang", "ada": true },
+      { "label": "Arahan ramah anak", "ada": true },
+      { "label": "Edit warna & retouch", "ada": true },
+      { "label": "Cetak 8R", "ada": true },
+      { "label": "Album digital", "ada": false },
+      { "label": "Properti bayi", "ada": false },
+      { "label": "Galeri online privat", "ada": true }
+    ],
+    "populer": false,
+    "promoBerakhir": null
+  },
+  {
+    "id": "family-halfday",
+    "kategori": "family",
+    "nama": "Family Half Day",
+    "harga": 1850000,
+    "hargaCoret": null,
+    "durasiMenit": 120,
+    "fotoEdit": 30,
+    "cetak": [{ "ukuran": "Album digital 10 hlm", "jumlah": 1 }],
+    "kostum": 3,
+    "maxOrang": 6,
+    "fasilitas": [
+      { "label": "Sesi studio / luar ruang", "ada": true },
+      { "label": "Arahan ramah anak", "ada": true },
+      { "label": "Edit warna & retouch", "ada": true },
+      { "label": "Cetak 8R", "ada": false },
+      { "label": "Album digital", "ada": true },
+      { "label": "Properti bayi", "ada": false },
+      { "label": "Galeri online privat", "ada": true }
+    ],
+    "populer": true,
+    "promoBerakhir": null
+  },
+  {
+    "id": "family-newborn",
+    "kategori": "family",
+    "nama": "Newborn",
+    "harga": 2400000,
+    "hargaCoret": 2800000,
+    "durasiMenit": 180,
+    "fotoEdit": 25,
+    "cetak": [{ "ukuran": "8R", "jumlah": 3 }],
+    "kostum": 1,
+    "maxOrang": 5,
+    "fasilitas": [
+      { "label": "Sesi studio / luar ruang", "ada": true },
+      { "label": "Arahan ramah anak", "ada": true },
+      { "label": "Edit warna & retouch", "ada": true },
+      { "label": "Cetak 8R", "ada": true },
+      { "label": "Album digital", "ada": false },
+      { "label": "Properti bayi", "ada": true },
+      { "label": "Galeri online privat", "ada": true }
+    ],
+    "populer": false,
+    "promoBerakhir": "2026-12-20T23:59:59+07:00"
+  },
+
+  {
+    "id": "product-starter",
+    "kategori": "product",
+    "nama": "Starter",
+    "harga": 1750000,
+    "hargaCoret": 2100000,
+    "durasiMenit": 120,
+    "fotoEdit": 10,
+    "cetak": [],
+    "kostum": 0,
+    "maxOrang": 3,
+    "fasilitas": [
+      { "label": "Konsep & styling", "ada": false },
+      { "label": "Latar & properti", "ada": true },
+      { "label": "Retouch warna", "ada": true },
+      { "label": "File siap marketplace", "ada": false },
+      { "label": "Lisensi komersial", "ada": false },
+      { "label": "Galeri online privat", "ada": true }
+    ],
+    "populer": false,
+    "promoBerakhir": null
+  },
+  {
+    "id": "product-catalog",
+    "kategori": "product",
+    "nama": "Catalog",
+    "harga": 3500000,
+    "hargaCoret": null,
+    "durasiMenit": 240,
+    "fotoEdit": 30,
+    "cetak": [],
+    "kostum": 0,
+    "maxOrang": 5,
+    "fasilitas": [
+      { "label": "Konsep & styling", "ada": true },
+      { "label": "Latar & properti", "ada": true },
+      { "label": "Retouch warna", "ada": true },
+      { "label": "File siap marketplace", "ada": true },
+      { "label": "Lisensi komersial", "ada": false },
+      { "label": "Galeri online privat", "ada": true }
+    ],
+    "populer": true,
+    "promoBerakhir": null
+  },
+  {
+    "id": "product-brand-retainer",
+    "kategori": "product",
+    "nama": "Brand Retainer",
+    "harga": 6000000,
+    "hargaCoret": null,
+    "durasiMenit": 480,
+    "fotoEdit": 60,
+    "cetak": [],
+    "kostum": 0,
+    "maxOrang": 8,
+    "fasilitas": [
+      { "label": "Konsep & styling", "ada": true },
+      { "label": "Latar & properti", "ada": true },
+      { "label": "Retouch warna", "ada": true },
+      { "label": "File siap marketplace", "ada": true },
+      { "label": "Lisensi komersial", "ada": true },
+      { "label": "Galeri online privat", "ada": true }
+    ],
+    "populer": false,
+    "promoBerakhir": null
+  },
+
+  {
+    "id": "studio-booth",
+    "kategori": "studio",
+    "nama": "Self Booth 30 Menit",
+    "harga": 250000,
+    "hargaCoret": null,
+    "durasiMenit": 30,
+    "fotoEdit": 0,
+    "cetak": [],
+    "kostum": 2,
+    "maxOrang": 6,
+    "fasilitas": [
+      { "label": "Ruang booth privat", "ada": true },
+      { "label": "Properti & kostum", "ada": true },
+      { "label": "Semua file mentah", "ada": true },
+      { "label": "Fotografer pendamping", "ada": false },
+      { "label": "Cetak 8R", "ada": false },
+      { "label": "Galeri online privat", "ada": true }
+    ],
+    "populer": false,
+    "promoBerakhir": null
+  },
+  {
+    "id": "studio-solo",
+    "kategori": "studio",
+    "nama": "Solo Session",
+    "harga": 650000,
+    "hargaCoret": null,
+    "durasiMenit": 60,
+    "fotoEdit": 15,
+    "cetak": [{ "ukuran": "8R", "jumlah": 2 }],
+    "kostum": 3,
+    "maxOrang": 2,
+    "fasilitas": [
+      { "label": "Ruang booth privat", "ada": true },
+      { "label": "Properti & kostum", "ada": true },
+      { "label": "Semua file mentah", "ada": false },
+      { "label": "Fotografer pendamping", "ada": true },
+      { "label": "Cetak 8R", "ada": true },
+      { "label": "Galeri online privat", "ada": true }
+    ],
+    "populer": true,
+    "promoBerakhir": null
+  },
+  {
+    "id": "studio-group",
+    "kategori": "studio",
+    "nama": "Group Session",
+    "harga": 950000,
+    "hargaCoret": 1200000,
+    "durasiMenit": 90,
+    "fotoEdit": 30,
+    "cetak": [{ "ukuran": "8R", "jumlah": 6 }],
+    "kostum": 4,
+    "maxOrang": 6,
+    "fasilitas": [
+      { "label": "Ruang booth privat", "ada": true },
+      { "label": "Properti & kostum", "ada": true },
+      { "label": "Semua file mentah", "ada": false },
+      { "label": "Fotografer pendamping", "ada": true },
+      { "label": "Cetak 8R", "ada": true },
+      { "label": "Galeri online privat", "ada": true }
+    ],
+    "populer": false,
+    "promoBerakhir": "2027-01-15T23:59:59+07:00"
+  }
+]

@@ -1,0 +1,10 @@
+[
+  { "id": "addon-durasi-30", "nama": "Tambah durasi 30 menit", "harga": 400000, "keterangan": "Per sesi, berlaku semua kategori kecuali wedding." },
+  { "id": "addon-fotografer", "nama": "Fotografer tambahan", "harga": 1200000, "keterangan": "Satu fotografer + asisten selama sesi." },
+  { "id": "addon-cetak-16r", "nama": "Cetak tambahan 16R", "harga": 180000, "keterangan": "Per lembar, sudah termasuk bingkai karton." },
+  { "id": "addon-album", "nama": "Album premium 40 halaman", "harga": 1500000, "keterangan": "Hardcover, kertas lustre, nama ter-emboss." },
+  { "id": "addon-mua", "nama": "Make-up artist (MUA)", "harga": 850000, "keterangan": "Satu kali rias + touch-up selama sesi." },
+  { "id": "addon-raw", "nama": "File mentah (RAW)", "harga": 500000, "keterangan": "Seluruh file mentah dikirim via tautan unduh." },
+  { "id": "addon-retouch", "nama": "Retouch lanjutan", "harga": 75000, "keterangan": "Per foto: retouch kulit detail, penghapusan objek." },
+  { "id": "addon-lokasi", "nama": "Sesi luar ruang (luar Jakarta)", "harga": 1500000, "keterangan": "Termasuk transport dan survei lokasi." }
+]

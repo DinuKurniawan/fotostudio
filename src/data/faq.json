@@ -1,0 +1,138 @@
+[
+  {
+    "id": "pemesanan",
+    "nama": "Pemesanan & Pembayaran",
+    "items": [
+      {
+        "id": "cara-pesan",
+        "tanya": "Bagaimana cara memesan sesi?",
+        "jawab": "Isi form di halaman /booking: pilih paket, tanggal, dan jam. Setelah submit, kamu menerima kode booking dan instruksi pembayaran DP. Tanggal baru terkunci setelah DP masuk."
+      },
+      {
+        "id": "nominal-dp",
+        "tanya": "Berapa DP yang harus dibayar?",
+        "jawab": "DP sebesar 30% dari harga paket (belum termasuk add-on). Sisanya dilunasi paling lambat H-1 sebelum sesi, melalui transfer atau tunai di studio."
+      },
+      {
+        "id": "metode-bayar",
+        "tanya": "Metode pembayaran apa saja yang diterima?",
+        "jawab": "Transfer bank (VA), e-wallet, dan QRIS. Untuk pembayaran tunai, datang ke studio pada jam operasional dan minta invoice resmi."
+      },
+      {
+        "id": "invoice",
+        "tanya": "Apakah saya mendapat invoice?",
+        "jawab": "Ya. Invoice bernomor urut dikirim via email setelah DP diterima, dan bisa diminta ulang kapan saja lewat WhatsApp admin."
+      }
+    ]
+  },
+  {
+    "id": "reschedule",
+    "nama": "Reschedule & Pembatalan",
+    "items": [
+      {
+        "id": "aturan-reschedule",
+        "tanya": "Bagaimana aturan reschedule?",
+        "jawab": "Reschedule gratis satu kali, diajukan paling lambat H-3 sebelum sesi. Perubahan kedua dikenai biaya administrasi Rp 250.000. Reschedule di bawah H-3 dianggap pembatalan."
+      },
+      {
+        "id": "pembatalan",
+        "tanya": "Apa yang terjadi kalau saya membatalkan?",
+        "jawab": "DP tidak dapat dikembalikan karena tanggal sudah dikunci dan fotografer tidak bisa menerima klien lain di slot itu. Kamu tetap boleh memindahkan sesi sesuai aturan reschedule di atas."
+      },
+      {
+        "id": "klien-telat",
+        "tanya": "Saya terlambat, apakah durasi sesi dikurangi?",
+        "jawab": "Toleransi keterlambatan 15 menit. Setelah itu durasi sesi dipotong sesuai waktu yang terlewat, karena slot berikutnya sudah dipegang klien lain. Terlambat lebih dari 30 menit dianggap pembatalan."
+      }
+    ]
+  },
+  {
+    "id": "hari-sesi",
+    "nama": "Hari Pemotretan",
+    "items": [
+      {
+        "id": "persiapan",
+        "tanya": "Apa yang perlu saya bawa?",
+        "jawab": "Bawa pakaian sesuai jumlah outfit di paket, alas kaki, dan referensi pose bila ada. Untuk make-up, bisa datang dengan riasan sendiri atau menambah add-on MUA."
+      },
+      {
+        "id": "jumlah-orang",
+        "tanya": "Berapa orang yang boleh ikut masuk ruang foto?",
+        "jawab": "Sesuai kapasitas paket, sudah termasuk tim studio. Penambahan orang hanya dengan persetujuan admin sebelumnya dan dikenai biaya tambahan."
+      },
+      {
+        "id": "pakaian",
+        "tanya": "Berapa banyak pakaian yang bisa dipakai?",
+        "jawab": "Jumlah outfit tercantum di tiap paket. Ganti pakaian memakan waktu sekitar 10–15 menit per outfit, jadi sesuaikan dengan durasi sesi."
+      },
+      {
+        "id": "properti",
+        "tanya": "Boleh membawa properti sendiri?",
+        "jawab": "Boleh. Properti studio gratis dipakai tanpa biaya tambahan. Properti berbayar (bunga segar, kue, hewan) ditagihkan bersama pelunasan."
+      }
+    ]
+  },
+  {
+    "id": "hasil",
+    "nama": "Hasil & Edit Foto",
+    "items": [
+      {
+        "id": "lama-edit",
+        "tanya": "Berapa lama proses edit?",
+        "jawab": "Sesi studio 45–120 menit: 5 hari kerja. Sesi setengah hari: 7 hari kerja. Liputan wedding: 14 hari kerja. Hitungan hari kerja, Senin–Jumat."
+      },
+      {
+        "id": "jumlah-foto",
+        "tanya": "Berapa foto yang saya terima?",
+        "jawab": "Jumlah file edit tercantum di tiap paket. Kami memilih yang terbaik berdasarkan ekspresi dan ketajaman; file mentah hanya tersedia sebagai add-on."
+      },
+      {
+        "id": "cetak",
+        "tanya": "Apakah cetak foto termasuk?",
+        "jawab": "Sebagian paket sudah termasuk cetak, tercantum di halaman layanan dan invoice. Cetak tambahan bisa dipesan sebagai add-on setelah galeri dikirim."
+      },
+      {
+        "id": "hak-publikasi",
+        "tanya": "Apakah foto saya boleh dipublikasikan di portofolio?",
+        "jawab": "Kami hanya menampilkan foto yang kamu izinkan. Persetujuan publikasi diminta terpisah saat sesi dan bisa ditolak tanpa mengurangi layanan."
+      }
+    ]
+  },
+  {
+    "id": "refund",
+    "nama": "Refund",
+    "items": [
+      {
+        "id": "refund-kapan",
+        "tanya": "Kapan DP bisa dikembalikan?",
+        "jawab": "DP dikembalikan penuh bila sesi dibatalkan karena kesalahan dari pihak studio, atau karena force majeure yang membuat studio tidak bisa beroperasi. Pembatalan dari pihak klien tidak memenuhi syarat refund."
+      },
+      {
+        "id": "lama-refund",
+        "tanya": "Berapa lama proses refund?",
+        "jawab": "Maksimal 14 hari kerja setelah konfirmasi. Dana dikembalikan ke rekening yang sama dengan pengirim DP, tanpa potongan selain biaya transfer bank."
+      }
+    ]
+  },
+  {
+    "id": "fasilitas",
+    "nama": "Fasilitas Studio",
+    "items": [
+      {
+        "id": "jam-operasional",
+        "tanya": "Jam operasional studio?",
+        "jawab": "Senin–Kamis 09.00–18.00, Jumat–Sabtu 09.00–20.00, Minggu 10.00–16.00 (WIB). Sesi di luar jam ini bisa diatur dengan biaya tambahan."
+      },
+      {
+        "id": "parkir",
+        "tanya": "Apakah ada parkir?",
+        "jawab": "Tersedia parkir di halaman studio untuk 4 mobil dan 8 motor. Untuk acara dengan tamu lebih banyak, gunakan parkir gedung sebelah."
+      },
+      {
+        "id": "aksesibilitas",
+        "tanya": "Apakah studio bisa diakses kursi roda?",
+        "jawab": "Studio A menggunakan ramp dengan lebar 90 cm dan kamar mandi yang bisa diakses. Beri tahu admin sebelumnya supaya jalur masuk disiapkan."
+      }
+    ]
+  }
+]

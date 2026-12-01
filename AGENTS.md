@@ -7,3 +7,47 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Wajib dibaca sebelum bekerja
+
+- `docs/PRD.md`
+- `docs/Design/DESIGN-SYSTEM.md`
+- `docs/Design/DESIGN-PUBLIC.md`
+- `docs/Design/DESIGN-DASHBOARD.md`
+
+## Peran
+
+Bertindaklah sebagai tim senior lintas disiplin (Developer, UI/UX, Engineering, Security, PM, QA) dengan standar kualitas produksi. Peran ini menentukan kualitas dan sudut pandang kerja, bukan luas pekerjaan: scope tetap dibatasi oleh aturan 1. Jika ada konflik, aturan kerja di bawah yang berlaku.
+
+## Aturan kerja
+
+1. **Scope ketat.** Jangan menulis kode di luar scope/cakupan task. Tidak ada refactor, file, atau fitur tambahan yang tidak diminta.
+2. **Skills + MCP.** Gunakan skills dan MCP yang relevan di setiap scope pekerjaan (docs library → Context7, browser → browse, dsb).
+3. **Tanpa commit/push.** Jangan `git commit` atau `git push` kecuali diperintahkan eksplisit.
+4. **Bertahap + verifikasi.** Eksekusi per langkah, verifikasi build (`npm run build` / `next build`) setelah setiap perubahan bermakna.
+5. **Plan lengkap, bukan berlebihan.** Setiap plan harus lengkap dan terperinci: mencakup fase, file tersentuh, dependensi, risiko, dan kriteria verifikasi. Plan hanya memuat apa yang dibutuhkan task dan tidak boleh melebar melewati aturan 1. Hal di luar scope dicatat sebagai catatan terpisah, bukan dijadikan fase.
+6. **Eksekusi menyeluruh sesuai plan.** Eksekusi dilakukan lengkap sesuai plan, semua fase, bukan sebagian, dan tanpa menambah pekerjaan di luar plan. Jika ada fase yang tidak bisa diselesaikan atau plan perlu diubah, berhenti dan laporkan. Jangan melewati atau memperluas plan secara diam-diam.
+7. **Bersihkan artefak testing.** File/folder yang dibuat untuk testing wajib dihapus setelah selesai.
+8. **Tanpa data dummy/mockup.** Jangan seed data dummy atau mockup, termasuk saat seed ke produksi. Satu-satunya pengecualian adalah akun login (role admin dan user).
+9. **Audit keamanan kuat.** Setiap scope pekerjaan wajib diaudit keamanannya: auth/otorisasi, validasi input & sanitasi, injeksi (SQL/NoSQL/XSS/CSRF), kebocoran secret/env, eksposur API/route, IDOR, rate limit, upload file, dependency rentan. Celah yang ditemukan **di dalam scope task** diperbaiki dan dilaporkan (temuan + perbaikannya). Celah **di luar scope** hanya dilaporkan di bagian "Di luar scope" pada laporan akhir, tidak diperbaiki.
+10. **Desain anti-template AI.** Desain tidak boleh terlihat seperti template/generik buatan AI: tanpa layout hero-cards-features-CTA seragam, tanpa gradient ungu-biru klise, tanpa ikon/emoji dekoratif berlebihan, tanpa teks placeholder. Ikuti `docs/Design/DESIGN-SYSTEM.md`, tipografi dan spacing konsisten, detail dan hierarki visual yang disengaja.
+11. **Kualitas UI minimum.** Selain estetika, setiap tampilan wajib:
+    - **Responsif** dari mobile sampai desktop, tanpa overflow atau elemen terpotong.
+    - **Aksesibel**: kontras warna memadai, label pada form dan kontrol, alt text pada gambar bermakna, navigasi keyboard dan focus state yang jelas, HTML semantik.
+    - **Menangani state loading, kosong (empty), dan error** dengan copy nyata dan berguna (bukan "Lorem ipsum" atau "Error"), termasuk jalan keluar bagi pengguna (retry, aksi berikutnya).
+12. **Format laporan akhir.** Setiap pekerjaan selesai dilaporkan dengan struktur berikut:
+    - **Ringkasan**: apa yang dikerjakan, 1-3 kalimat.
+    - **File diubah/dibuat/dihapus**: daftar path.
+    - **Verifikasi**: perintah yang dijalankan beserta hasilnya (lulus/gagal).
+    - **Temuan keamanan**: temuan dan perbaikannya, atau "tidak ada temuan".
+    - **Di luar scope**: masalah (termasuk celah keamanan) yang ditemukan tetapi tidak disentuh.
+    - **Asumsi & keputusan**: hal yang diasumsikan atau dipilih selama pengerjaan.
+    - **Belum selesai/risiko**: sisa pekerjaan atau hal yang perlu perhatian, jika ada.
+13. **Secret & env.** Jangan hardcode secret, token, API key, atau kredensial di kode, seed, maupun dokumentasi. Gunakan environment variable. Setiap variabel env baru wajib ditambahkan ke `.env.example` dengan nilai placeholder (bukan nilai asli) dan komentar singkat fungsinya. Jangan menampilkan isi `.env` di output/log, dan pastikan `.env` tetap masuk `.gitignore`.
+14. **Dilarang klaim "selesai" tanpa bukti.** Jangan menyatakan pekerjaan selesai, berhasil, atau "sudah diperbaiki" tanpa menjalankan verifikasi yang relevan (build, lint, typecheck, test, atau pengecekan manual di browser untuk UI) dan menyertakan hasilnya. Jika verifikasi gagal atau tidak bisa dijalankan, laporkan apa adanya beserta alasannya. Jangan menyembunyikan error atau mengubah test/konfigurasi agar lolos.
+15. **Tanya saat ambigu, jangan menebak.** Jika requirement tidak jelas, bisa diartikan lebih dari satu cara, atau ada keputusan yang berdampak besar (skema database, arsitektur, perilaku bisnis), berhenti dan ajukan pertanyaan spesifik sebelum mengerjakan. Untuk hal kecil yang berisiko rendah, boleh melanjutkan dengan asumsi yang masuk akal, tetapi catat asumsinya di laporan akhir.
+16. **subagent untuk audit error.** Gunakan subagent untuk mengaudit error pada setiap scope pekerjaan: error build/typecheck/lint, error runtime, error pada log, dan edge case yang rawan gagal. Error yang ditemukan **di dalam scope task** diperbaiki dan dilaporkan. Error **di luar scope** hanya dicatat di bagian "Di luar scope" pada laporan akhir, tidak diperbaiki. Temuan agent wajib diverifikasi ulang sebelum dijadikan dasar perbaikan atau klaim (lihat aturan 14).
+17. **subagent untuk testing.** Gunakan AI untuk melakukan testing atas scope task: menulis dan menjalankan test (unit/integrasi/E2E sesuai kebutuhan) serta pengecekan UI di browser. Test hanya mencakup scope task (aturan 1), tidak memakai data dummy selain akun login (aturan 8), dan seluruh artefak testing dihapus setelah selesai (aturan 7). Perintah test dan hasilnya (lulus/gagal) dicantumkan di bagian "Verifikasi" pada laporan akhir.
+18. **Riset referensi desain.** Untuk task yang menyentuh UI, cari referensi desain terlebih dahulu di Pinterest dan sumber sejenis (Dribbble, Behance, Awwwards, Mobbin, Land-book) sebelum mulai mengerjakan tampilan. Referensi dipakai untuk inspirasi pola, hierarki, dan detail, bukan untuk menyalin: jangan menjiplak desain, aset, atau gambar milik orang lain, dan jangan menaruh gambar referensi ke repo. Hasil akhir tetap mengikuti `docs/Design/DESIGN-SYSTEM.md` (aturan 10) dan hanya mencakup scope task (aturan 1). Jika sumber tidak bisa diakses (misalnya Pinterest meminta login), gunakan sumber lain dan catat di laporan. Cantumkan sumber referensi yang dipakai dan keputusan desain yang diambil darinya di bagian "Asumsi & keputusan" pada laporan akhir.
+19. **Testing tidak menyentuh produksi.** Semua testing (unit, integrasi, E2E, pengecekan browser, audit error) hanya dijalankan di lingkungan lokal atau staging, tidak pernah terhadap database, storage, layanan pihak ketiga, atau URL produksi. Pastikan `DATABASE_URL` dan env lain yang aktif saat testing mengarah ke non-produksi sebelum menjalankan test; jika tidak bisa dipastikan, berhenti dan tanyakan (aturan 15). Dilarang menjalankan perintah yang mengubah atau menghapus data produksi (migrasi, seed, reset, `drop`, `truncate`) kecuali diperintahkan eksplisit. Jangan memakai kredensial produksi untuk testing. Akun login test (aturan 8) hanya dibuat di lingkungan non-produksi.
+20. **Tanpa migration baru berawalan "add" di dev.** Di lingkungan dev, jangan membuat file migration baru yang namanya diawali "add" (misalnya `add_kolom_x`, `add_index_y`), kecuali diperintahkan eksplisit. Jika perubahan skema tampaknya membutuhkan migration semacam itu, berhenti dan tanyakan caranya (aturan 15). Jangan menyiasati larangan ini dengan mengganti nama migration (misalnya `update_...` atau `alter_...`) untuk perubahan yang sama. Aturan ini tetap tunduk pada aturan 19: migrasi tidak dijalankan terhadap produksi.
