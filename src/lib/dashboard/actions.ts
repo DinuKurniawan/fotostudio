@@ -1,7 +1,9 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { CATEGORY_SLUGS } from "@/lib/categories";
 import { requireUser } from "@/lib/auth/session";
 import {
   DateBlockedError,
@@ -26,6 +28,13 @@ async function log(aksi: string, entitas: string, entitasId: string, bookingId?:
   await prisma.activityLog.create({
     data: { actorId: user.id, actorNama: user.name, aksi, entitas, entitasId, bookingId },
   });
+}
+
+/** Content editing is limited to the roles that own the public site copy. */
+async function requireContentEditor() {
+  const user = await requireUser();
+  if (user.role !== "OWNER" && user.role !== "EDITOR") throw new Error("Tidak punya akses");
+  return user;
 }
 
 /** @db.Date columns store UTC midnight; a Jakarta offset would shift the day back. */
@@ -362,4 +371,375 @@ export async function unblockDate(formData: FormData) {
   const block = await prisma.blockedDate.delete({ where: { id } });
   await log(`Buka blokir tanggal ${block.tanggal.toISOString().slice(0, 10)}`, "BlockedDate", id);
   revalidatePath("/dashboard/calendar");
+}
+
+const categorySchema = z.object({
+  slug: z.string().refine((value) => (CATEGORY_SLUGS as readonly string[]).includes(value), {
+    message: "Kategori tidak valid",
+  }),
+  nama: z.string().trim().min(2, "Nama kategori minimal 2 karakter").max(60, "Nama kategori maksimal 60 karakter"),
+  tab: z.string().trim().min(1, "Label tab wajib diisi").max(24, "Label tab maksimal 24 karakter"),
+  eyebrow: z.string().trim().min(1, "Eyebrow wajib diisi").max(32, "Eyebrow maksimal 32 karakter"),
+  deskripsi: z
+    .string()
+    .trim()
+    .min(10, "Deskripsi minimal 10 karakter")
+    .max(400, "Deskripsi maksimal 400 karakter"),
+  tampil: z.boolean(),
+});
+
+/** Portfolio categories keep their fixed slugs; only the copy, order, and
+ *  visibility are editable (packages and bookings reference the slugs). */
+export async function updateCategory(formData: FormData) {
+  await requireContentEditor();
+
+  const parsed = categorySchema.safeParse({
+    slug: String(formData.get("slug") ?? ""),
+    nama: String(formData.get("nama") ?? ""),
+    tab: String(formData.get("tab") ?? ""),
+    eyebrow: String(formData.get("eyebrow") ?? ""),
+    deskripsi: String(formData.get("deskripsi") ?? ""),
+    tampil: formData.get("tampil") === "on",
+  });
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message ?? "Data kategori tidak valid");
+  }
+
+  const current = await prisma.category.findUnique({ where: { slug: parsed.data.slug } });
+  if (!current) throw new Error("Kategori tidak ditemukan");
+
+  await prisma.category.update({
+    where: { id: current.id },
+    data: {
+      nama: parsed.data.nama,
+      tab: parsed.data.tab,
+      eyebrow: parsed.data.eyebrow,
+      deskripsi: parsed.data.deskripsi,
+      tampil: parsed.data.tampil,
+    },
+  });
+  await log("Perbarui kategori", "Category", current.id);
+  updateTag("public-content");
+  revalidatePath("/dashboard/manage/portofolio");
+  revalidatePath("/portofolio");
+  revalidatePath(`/portofolio/${current.slug}`);
+}
+
+/** Swaps urutan with the neighbour; order is controlled here, not typed in. */
+export async function moveCategory(formData: FormData) {
+  await requireContentEditor();
+
+  const slug = String(formData.get("slug") ?? "");
+  const direction = String(formData.get("arah") ?? "") === "naik" ? -1 : 1;
+  if (!(CATEGORY_SLUGS as readonly string[]).includes(slug)) throw new Error("Kategori tidak valid");
+
+  const rows = await prisma.category.findMany({ orderBy: [{ urutan: "asc" }, { slug: "asc" }] });
+  const index = rows.findIndex((row) => row.slug === slug);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= rows.length) return;
+
+  await prisma.$transaction([
+    prisma.category.update({ where: { id: rows[index].id }, data: { urutan: rows[target].urutan } }),
+    prisma.category.update({ where: { id: rows[target].id }, data: { urutan: rows[index].urutan } }),
+  ]);
+  updateTag("public-content");
+  revalidatePath("/dashboard/manage/portofolio");
+  revalidatePath("/portofolio");
+  revalidatePath(`/portofolio/${slug}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Portfolio galleries                                                 */
+/* ------------------------------------------------------------------ */
+
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 70);
+}
+
+/** Slugs are public identifiers; keep them unique without failing the form. */
+async function uniqueGallerySlug(base: string, excludeId?: string): Promise<string> {
+  const seed = base || "galeri";
+  for (let suffix = 1; suffix <= 50; suffix++) {
+    const slug = suffix === 1 ? seed : `${seed}-${suffix}`;
+    const existing = await prisma.gallery.findUnique({ where: { slug }, select: { id: true } });
+    if (!existing || existing.id === excludeId) return slug;
+  }
+  throw new Error("Slug tidak tersedia. Coba judul lain.");
+}
+
+/** Photo paths may point at the repo's own images or the studio's R2 bucket.
+ *  Nothing is fetched server-side; restricting the origin keeps next/image and
+ *  the public page from pointing at arbitrary hosts. */
+function normalisePhotoSrc(value: string): string {
+  const src = value.trim();
+  if (src.length > 500) throw new Error("Path gambar terlalu panjang.");
+  const local = src.startsWith("/") && !src.startsWith("//") && !src.includes("\\");
+  const base = process.env.R2_PUBLIC_URL?.replace(/\/+$/, "");
+  const remote = base ? src.startsWith(`${base}/`) : false;
+  if (!local && !remote) {
+    throw new Error("Path gambar harus diawali / (mis. /images/portofolio/...) atau URL storage studio.");
+  }
+  return src;
+}
+
+async function assertPublishable(id: string) {
+  const gallery = await prisma.gallery.findUnique({
+    where: { id },
+    include: { photos: { select: { src: true, alt: true } } },
+  });
+  if (!gallery) throw new Error("Galeri tidak ditemukan");
+  if (gallery.photos.length === 0) throw new Error("Tambahkan minimal satu foto sebelum menerbitkan.");
+  if (!gallery.sampul) throw new Error("Pilih sampul galeri sebelum menerbitkan.");
+  if (!gallery.photos.some((photo) => photo.src === gallery.sampul)) {
+    throw new Error("Sampul galeri harus salah satu fotonya.");
+  }
+  if (gallery.photos.some((photo) => photo.alt.trim().length === 0)) {
+    throw new Error("Lengkapi alt text semua foto sebelum menerbitkan.");
+  }
+  return gallery;
+}
+
+function revalidatePortfolio(kategori?: string) {
+  updateTag("public-content");
+  revalidatePath("/dashboard/manage/portofolio");
+  revalidatePath("/portofolio");
+  if (kategori) revalidatePath(`/portofolio/${kategori}`);
+}
+
+const galleryCreateSchema = z.object({
+  judul: z.string().trim().min(3, "Judul minimal 3 karakter").max(90, "Judul maksimal 90 karakter"),
+  kategori: z.string().refine((value) => (CATEGORY_SLUGS as readonly string[]).includes(value), {
+    message: "Kategori tidak valid",
+  }),
+});
+
+/** Creates a draft gallery and returns its id so the client can open the editor. */
+export async function createGallery(formData: FormData): Promise<string> {
+  await requireContentEditor();
+  const parsed = galleryCreateSchema.safeParse({
+    judul: String(formData.get("judul") ?? ""),
+    kategori: String(formData.get("kategori") ?? ""),
+  });
+  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Data galeri tidak valid");
+
+  const slug = await uniqueGallerySlug(slugify(parsed.data.judul));
+  const gallery = await prisma.gallery.create({
+    data: { judul: parsed.data.judul, slug, kategori: parsed.data.kategori, status: "DRAFT" },
+  });
+  await log("Buat galeri", "Gallery", gallery.id);
+  revalidatePortfolio(gallery.kategori);
+  return gallery.id;
+}
+
+const galleryUpdateSchema = z.object({
+  id: z.string().min(1, "Galeri tidak valid"),
+  judul: z.string().trim().min(3, "Judul minimal 3 karakter").max(90, "Judul maksimal 90 karakter"),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3, "Slug minimal 3 karakter")
+    .max(80, "Slug maksimal 80 karakter")
+    .regex(SLUG_RE, "Slug hanya huruf kecil, angka, dan tanda hubung."),
+  kategori: z.string().refine((value) => (CATEGORY_SLUGS as readonly string[]).includes(value), {
+    message: "Kategori tidak valid",
+  }),
+  deskripsi: z.string().trim().max(600, "Deskripsi maksimal 600 karakter"),
+  status: z.enum(["DRAFT", "PUBLISHED"]),
+});
+
+export async function updateGallery(formData: FormData) {
+  await requireContentEditor();
+  const parsed = galleryUpdateSchema.safeParse({
+    id: String(formData.get("id") ?? ""),
+    judul: String(formData.get("judul") ?? ""),
+    slug: String(formData.get("slug") ?? ""),
+    kategori: String(formData.get("kategori") ?? ""),
+    deskripsi: String(formData.get("deskripsi") ?? ""),
+    status: String(formData.get("status") ?? ""),
+  });
+  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Data galeri tidak valid");
+
+  const current = await prisma.gallery.findUnique({ where: { id: parsed.data.id } });
+  if (!current) throw new Error("Galeri tidak ditemukan");
+
+  if (parsed.data.status === "PUBLISHED") await assertPublishable(current.id);
+  const slug = await uniqueGallerySlug(parsed.data.slug, current.id);
+
+  await prisma.gallery.update({
+    where: { id: current.id },
+    data: {
+      judul: parsed.data.judul,
+      slug,
+      kategori: parsed.data.kategori,
+      deskripsi: parsed.data.deskripsi || null,
+      status: parsed.data.status,
+      publishedAt:
+        parsed.data.status === "PUBLISHED" ? current.publishedAt ?? new Date() : current.publishedAt,
+    },
+  });
+  await log("Perbarui galeri", "Gallery", current.id);
+  revalidatePortfolio(current.kategori);
+  if (current.kategori !== parsed.data.kategori) revalidatePortfolio(parsed.data.kategori);
+}
+
+export async function deleteGallery(formData: FormData) {
+  await requireContentEditor();
+  const id = String(formData.get("id") ?? "");
+  const gallery = await prisma.gallery.findUnique({ where: { id }, select: { id: true, kategori: true } });
+  if (!gallery) return;
+  await prisma.gallery.delete({ where: { id: gallery.id } });
+  await log("Hapus galeri", "Gallery", gallery.id);
+  revalidatePortfolio(gallery.kategori);
+  revalidatePath(`/dashboard/manage/portofolio/${id}`);
+}
+
+const photoSchema = z.object({
+  galleryId: z.string().min(1, "Galeri tidak valid"),
+  src: z.string().trim().transform(normalisePhotoSrc),
+  alt: z.string().trim().min(3, "Alt text minimal 3 karakter").max(200, "Alt text maksimal 200 karakter"),
+  caption: z.string().trim().max(200, "Caption maksimal 200 karakter"),
+});
+
+function photoSize(raw: FormDataEntryValue | null, fallback: number): number {
+  if (raw === null || String(raw).trim() === "") return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 1 || value > 20000) {
+    throw new Error("Ukuran foto harus bilangan bulat antara 1 dan 20000.");
+  }
+  return value;
+}
+
+export async function addPhoto(formData: FormData) {
+  await requireContentEditor();
+  const parsed = photoSchema.safeParse({
+    galleryId: String(formData.get("galleryId") ?? ""),
+    src: String(formData.get("src") ?? ""),
+    alt: String(formData.get("alt") ?? ""),
+    caption: String(formData.get("caption") ?? ""),
+  });
+  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Data foto tidak valid");
+  const width = photoSize(formData.get("width"), 1600);
+  const height = photoSize(formData.get("height"), 2000);
+
+  const gallery = await prisma.gallery.findUnique({
+    where: { id: parsed.data.galleryId },
+    select: { id: true, kategori: true, sampul: true },
+  });
+  if (!gallery) throw new Error("Galeri tidak ditemukan");
+  const last = await prisma.photo.findFirst({
+    where: { galleryId: gallery.id },
+    orderBy: { urutan: "desc" },
+    select: { urutan: true },
+  });
+
+  const photo = await prisma.photo.create({
+    data: {
+      galleryId: gallery.id,
+      src: parsed.data.src,
+      alt: parsed.data.alt,
+      caption: parsed.data.caption || null,
+      width,
+      height,
+      urutan: (last?.urutan ?? -1) + 1,
+    },
+  });
+  if (!gallery.sampul) {
+    await prisma.gallery.update({ where: { id: gallery.id }, data: { sampul: photo.src } });
+  }
+  await log("Tambah foto galeri", "Photo", photo.id);
+  revalidatePortfolio(gallery.kategori);
+}
+
+const photoUpdateSchema = z.object({
+  id: z.string().min(1, "Foto tidak valid"),
+  alt: z.string().trim().min(3, "Alt text minimal 3 karakter").max(200, "Alt text maksimal 200 karakter"),
+  caption: z.string().trim().max(200, "Caption maksimal 200 karakter"),
+});
+
+export async function updatePhoto(formData: FormData) {
+  await requireContentEditor();
+  const parsed = photoUpdateSchema.safeParse({
+    id: String(formData.get("id") ?? ""),
+    alt: String(formData.get("alt") ?? ""),
+    caption: String(formData.get("caption") ?? ""),
+  });
+  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Data foto tidak valid");
+
+  const photo = await prisma.photo.findUnique({
+    where: { id: parsed.data.id },
+    include: { gallery: { select: { id: true, kategori: true } } },
+  });
+  if (!photo) throw new Error("Foto tidak ditemukan");
+
+  await prisma.photo.update({
+    where: { id: photo.id },
+    data: { alt: parsed.data.alt, caption: parsed.data.caption || null },
+  });
+  await log("Perbarui foto galeri", "Photo", photo.id);
+  revalidatePortfolio(photo.gallery.kategori);
+}
+
+export async function deletePhoto(formData: FormData) {
+  await requireContentEditor();
+  const id = String(formData.get("id") ?? "");
+  const photo = await prisma.photo.findUnique({
+    where: { id },
+    include: { gallery: { select: { id: true, kategori: true, sampul: true } } },
+  });
+  if (!photo) return;
+
+  await prisma.photo.delete({ where: { id: photo.id } });
+  if (photo.gallery.sampul === photo.src) {
+    await prisma.gallery.update({ where: { id: photo.gallery.id }, data: { sampul: null } });
+  }
+  await log("Hapus foto galeri", "Photo", photo.id);
+  revalidatePortfolio(photo.gallery.kategori);
+}
+
+/** Swaps urutan with the neighbour inside the same gallery. */
+export async function movePhoto(formData: FormData) {
+  await requireContentEditor();
+  const id = String(formData.get("id") ?? "");
+  const direction = String(formData.get("arah") ?? "") === "naik" ? -1 : 1;
+  const photo = await prisma.photo.findUnique({
+    where: { id },
+    include: { gallery: { select: { kategori: true } } },
+  });
+  if (!photo) return;
+
+  const rows = await prisma.photo.findMany({
+    where: { galleryId: photo.galleryId },
+    orderBy: [{ urutan: "asc" }, { createdAt: "asc" }],
+  });
+  const index = rows.findIndex((row) => row.id === photo.id);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= rows.length) return;
+
+  await prisma.$transaction([
+    prisma.photo.update({ where: { id: rows[index].id }, data: { urutan: rows[target].urutan } }),
+    prisma.photo.update({ where: { id: rows[target].id }, data: { urutan: rows[index].urutan } }),
+  ]);
+  revalidatePortfolio(photo.gallery.kategori);
+}
+
+export async function setPhotoCover(formData: FormData) {
+  await requireContentEditor();
+  const id = String(formData.get("id") ?? "");
+  const photo = await prisma.photo.findUnique({
+    where: { id },
+    include: { gallery: { select: { id: true, kategori: true, status: true } } },
+  });
+  if (!photo) throw new Error("Foto tidak ditemukan");
+
+  await prisma.gallery.update({ where: { id: photo.galleryId }, data: { sampul: photo.src } });
+  await log("Pilih sampul galeri", "Gallery", photo.galleryId);
+  revalidatePortfolio(photo.gallery.kategori);
 }

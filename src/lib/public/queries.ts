@@ -2,7 +2,7 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { categoryOf } from "@/lib/categories";
+import { CATEGORIES, CATEGORY_SLUGS, categoryOf, type Category } from "@/lib/categories";
 import type { Photo } from "@/lib/photos";
 import type { Block, Post } from "@/lib/posts";
 import type { Job } from "@/lib/jobs";
@@ -43,6 +43,76 @@ function jakartaDate(value: Date): string {
   }).formatToParts(value);
   const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
   return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+export type PublicCategory = Category & { urutan: number; tampil: boolean };
+
+/** Portfolio categories: DB copy when present, static defaults otherwise, so a
+ *  fresh database (or a failed seed) still renders the five fixed tabs. */
+export async function getPublicCategories(): Promise<PublicCategory[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(TAG);
+
+  const rows = await prisma.category.findMany({
+    orderBy: { urutan: "asc" },
+    select: { slug: true, nama: true, tab: true, eyebrow: true, deskripsi: true, urutan: true, tampil: true },
+  });
+  const bySlug = new Map(
+    rows
+      .filter((row) => (CATEGORY_SLUGS as readonly string[]).includes(row.slug))
+      .map((row) => [row.slug as Category["slug"], row] as const),
+  );
+
+  return CATEGORIES.map((fallback, index) => {
+    const row = bySlug.get(fallback.slug);
+    return {
+      slug: fallback.slug,
+      name: row?.nama ?? fallback.name,
+      tab: row?.tab ?? fallback.tab,
+      eyebrow: row?.eyebrow ?? fallback.eyebrow,
+      description: row?.deskripsi ?? fallback.description,
+      urutan: row?.urutan ?? index,
+      tampil: row?.tampil ?? true,
+    };
+  }).sort((a, b) => a.urutan - b.urutan);
+}
+
+export type PublicCategoryCover = { src: string; alt: string };
+
+/** Cover chosen in the dashboard for the newest published gallery per category.
+ *  Used by the portfolio hero so each tab has a controlled image rather than
+ *  whichever photo happened to be first in the feed. */
+export async function getPublicCategoryCovers(): Promise<
+  Partial<Record<Category["slug"], PublicCategoryCover>>
+> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(TAG);
+
+  const galleries = await prisma.gallery.findMany({
+    where: { status: "PUBLISHED", sampul: { not: null } },
+    orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+    select: {
+      kategori: true,
+      judul: true,
+      sampul: true,
+      photos: { select: { src: true, alt: true } },
+    },
+  });
+
+  const covers: Partial<Record<Category["slug"], PublicCategoryCover>> = {};
+  for (const gallery of galleries) {
+    const category = categoryOf(gallery.kategori);
+    const src = gallery.sampul?.trim();
+    if (!category || !src || covers[category.slug]) continue;
+    // Legacy rows can point at a cover that is no longer one of the photos;
+    // skip those so the hero falls back instead of rendering a broken image.
+    const coverPhoto = gallery.photos.find((photo) => photo.src === src);
+    if (!coverPhoto) continue;
+    covers[category.slug] = { src, alt: coverPhoto.alt.trim() || gallery.judul };
+  }
+  return covers;
 }
 
 export async function getPublicPhotos(): Promise<Photo[]> {

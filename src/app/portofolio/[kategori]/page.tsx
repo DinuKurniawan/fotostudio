@@ -6,12 +6,14 @@ import { SiteFooter } from "@/components/public/site-footer";
 import { PhotoGallery } from "@/components/public/photo-gallery";
 import { EmptyState } from "@/components/public/empty-state";
 import { CtaBand } from "@/components/public/cta-band";
-import { CATEGORIES, categoryOf } from "@/lib/categories";
-import { getPublicPhotos } from "@/lib/public/queries";
+import { CATEGORIES } from "@/lib/categories";
+import { getPublicCategories, getPublicPhotos } from "@/lib/public/queries";
 import { PackageCard } from "@/components/public/package-card";
 import { packagesOf } from "@/lib/packages";
 
 type Params = { kategori: string };
+
+export const instant = false;
 
 export function generateStaticParams(): Params[] {
   return CATEGORIES.map((category) => ({ kategori: category.slug }));
@@ -23,7 +25,7 @@ export async function generateMetadata({
   params: Promise<Params>;
 }): Promise<Metadata> {
   const { kategori } = await params;
-  const category = categoryOf(kategori);
+  const category = (await getPublicCategories()).find((item) => item.slug === kategori);
   if (!category) return {};
 
   const photos = (await getPublicPhotos()).filter((photo) => photo.kategori === category.slug);
@@ -48,7 +50,7 @@ export async function generateMetadata({
 
 export default async function CategoryPage({ params }: { params: Promise<Params> }) {
   const { kategori } = await params;
-  const category = categoryOf(kategori);
+  const category = (await getPublicCategories()).find((item) => item.slug === kategori);
   if (!category) notFound();
 
   const photos = (await getPublicPhotos()).filter((photo) => photo.kategori === category.slug);

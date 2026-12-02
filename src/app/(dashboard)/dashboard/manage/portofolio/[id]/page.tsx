@@ -1,0 +1,64 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getGallery, requireScope } from "@/lib/dashboard/queries";
+import { CONTENT_STATUS, categoryMeta } from "@/lib/dashboard/format";
+import { Badge, PageHeader } from "@/components/dashboard/ui";
+import { GalleryEditor } from "./gallery-editor";
+
+export const instant = false;
+
+export default async function GalleryEditorPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireScope("manage");
+  const { id } = await params;
+  const gallery = await getGallery(id);
+  if (!gallery) notFound();
+
+  const status = CONTENT_STATUS[gallery.status];
+  const category = categoryMeta(gallery.kategori);
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title={gallery.judul}
+        description={`${category.label} · ${gallery.photos.length} foto`}
+        breadcrumb={
+          <Link href="/dashboard/manage/portofolio" className="hover:text-(--dash-ink) hover:underline hover:underline-offset-4">
+            Portofolio
+          </Link>
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            <Badge tone={status.tone}>{status.label}</Badge>
+            <Link
+              href={`/portofolio/${gallery.kategori}`}
+              className="inline-flex h-11 items-center rounded-(--dash-radius-pill) border border-(--dash-border) px-4 text-[14px] font-medium text-(--dash-ink)"
+            >
+              Lihat kategori
+            </Link>
+          </div>
+        }
+      />
+      <GalleryEditor
+        gallery={{
+          id: gallery.id,
+          judul: gallery.judul,
+          slug: gallery.slug,
+          kategori: gallery.kategori,
+          deskripsi: gallery.deskripsi,
+          sampul: gallery.sampul,
+          status: gallery.status,
+        }}
+        photos={gallery.photos.map((photo) => ({
+          id: photo.id,
+          src: photo.src,
+          alt: photo.alt,
+          caption: photo.caption,
+          width: photo.width,
+          height: photo.height,
+          urutan: photo.urutan,
+        }))}
+        canEdit={user.role === "OWNER" || user.role === "EDITOR"}
+      />
+    </div>
+  );
+}

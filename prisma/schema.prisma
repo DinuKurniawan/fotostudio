@@ -196,6 +196,21 @@ model Invoice {
   @@map("invoices")
 }
 
+model Category {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  nama      String
+  tab       String
+  eyebrow   String
+  deskripsi String
+  urutan    Int      @default(0)
+  tampil    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("categories")
+}
+
 model Gallery {
   id          String       @id @default(cuid())
   judul       String

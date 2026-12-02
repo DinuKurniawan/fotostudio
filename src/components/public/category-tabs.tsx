@@ -1,12 +1,14 @@
 import Link from "next/link";
-import { CATEGORIES, type CategorySlug } from "@/lib/categories";
+import type { CategorySlug } from "@/lib/categories";
+
+type Tab = { slug: CategorySlug; name: string; tab: string };
 
 /** Sticky category filter. Plain links: the filter lives in ?kategori=, so
  *  the browser back button and shared URLs both work. */
-export function CategoryTabs({ active }: { active?: CategorySlug }) {
+export function CategoryTabs({ active, categories }: { active?: CategorySlug; categories: Tab[] }) {
   const items = [
     { slug: undefined as CategorySlug | undefined, name: "Semua", label: "Semua" },
-    ...CATEGORIES.map((category) => ({
+    ...categories.map((category) => ({
       slug: category.slug,
       name: category.name,
       label: category.tab,

@@ -72,10 +72,24 @@ export async function listTestimonials() {
   return prisma.testimonial.findMany({ orderBy: { createdAt: "desc" } });
 }
 
+export async function listCategories() {
+  return prisma.category.findMany({ orderBy: [{ urutan: "asc" }, { slug: "asc" }] });
+}
+
 export async function listGalleries() {
   return prisma.gallery.findMany({
     orderBy: { updatedAt: "desc" },
-    include: { _count: { select: { photos: true } } },
+    include: {
+      _count: { select: { photos: true } },
+      photos: { select: { src: true } },
+    },
+  });
+}
+
+export async function getGallery(id: string) {
+  return prisma.gallery.findUnique({
+    where: { id },
+    include: { photos: { orderBy: [{ urutan: "asc" }, { createdAt: "asc" }] } },
   });
 }
 

@@ -6,9 +6,14 @@ import { SiteFooter } from "@/components/public/site-footer";
 import { CategoryTabs } from "@/components/public/category-tabs";
 import { PhotoGallery } from "@/components/public/photo-gallery";
 import { EmptyState } from "@/components/public/empty-state";
-import { CATEGORIES, categoryOf } from "@/lib/categories";
+import { categoryOf } from "@/lib/categories";
 import { siteConfig } from "@/lib/site-config";
-import { getPublicPhotos } from "@/lib/public/queries";
+import {
+  getPublicCategories,
+  getPublicCategoryCovers,
+  getPublicPhotos,
+  type PublicCategory,
+} from "@/lib/public/queries";
 import { CtaBand } from "@/components/public/cta-band";
 
 export const metadata: Metadata = {
@@ -30,10 +35,17 @@ export default async function PortfolioPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const photos = await getPublicPhotos();
-  /** One slide per category tab, in tab order. Prefer landscape covers so the
-   *  wide hero frame crops less of the subject than a portrait shot would. */
-  const heroImages = CATEGORIES.flatMap((category) => {
+  const [photos, categories, covers] = await Promise.all([
+    getPublicPhotos(),
+    getPublicCategories(),
+    getPublicCategoryCovers(),
+  ]);
+  const tabs = categories.filter((category) => category.tampil);
+  /** One slide per visible tab, in tab order. The cover picked in the dashboard
+   *  wins; otherwise fall back to a landscape photo from the feed. */
+  const heroImages = tabs.flatMap((category) => {
+    const chosen = covers[category.slug];
+    if (chosen) return [chosen];
     const inCategory = photos.filter((photo) => photo.kategori === category.slug);
     const cover = inCategory.find((photo) => photo.width >= photo.height) ?? inCategory[0];
     return cover ? [{ src: cover.src, alt: cover.alt }] : [];
@@ -53,12 +65,12 @@ export default async function PortfolioPage({
         <Suspense
           fallback={
             <>
-              <CategoryTabs />
+              <CategoryTabs categories={tabs} />
               <div className="min-h-[420px] bg-(--pub-sand-50)" aria-hidden="true" />
             </>
           }
         >
-          <PortfolioContent searchParams={searchParams} photos={photos} />
+          <PortfolioContent searchParams={searchParams} photos={photos} categories={categories} />
         </Suspense>
         <CtaBand
           title="Punya konsep sendiri?"
@@ -73,30 +85,37 @@ export default async function PortfolioPage({
 function PortfolioContent({
   searchParams,
   photos,
+  categories,
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
   photos: Awaited<ReturnType<typeof getPublicPhotos>>;
+  categories: PublicCategory[];
 }) {
-  return <PortfolioResults searchParams={searchParams} photos={photos} />;
+  return <PortfolioResults searchParams={searchParams} photos={photos} categories={categories} />;
 }
 
 async function PortfolioResults({
   searchParams,
   photos,
+  categories,
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
   photos: Awaited<ReturnType<typeof getPublicPhotos>>;
+  categories: PublicCategory[];
 }) {
   const raw = (await searchParams).kategori;
   const slug = Array.isArray(raw) ? raw[0] : raw;
   const active = categoryOf(slug ?? "")?.slug;
   const filtered = active ? photos.filter((photo) => photo.kategori === active) : photos;
   const total = filtered.length;
-  const label = active ? CATEGORIES.find((item) => item.slug === active)!.name : "Semua kategori";
+  const label = active
+    ? categories.find((item) => item.slug === active)?.name ?? "Semua kategori"
+    : "Semua kategori";
+  const tabs = categories.filter((category) => category.tampil);
 
   return (
     <>
-      <CategoryTabs active={active} />
+      <CategoryTabs active={active} categories={tabs} />
       <section className="bg-(--pub-sand-50) py-14 md:py-20" aria-labelledby="gallery-title">
         <div className="mx-auto w-full max-w-[1200px] px-6 md:px-10">
           <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
