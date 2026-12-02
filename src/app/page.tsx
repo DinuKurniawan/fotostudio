@@ -26,6 +26,13 @@ const { hero, valueProps, finalCta } = HOME;
 
 const valueIcons = { award: Award, heart: Heart, print: Printer, users: Users } as const;
 
+/** Hero fallback while the gallery has no published photo.
+ *  Photo: Lulan Studio, Pexels 38247205 — Pexels License (free commercial use, attribution appreciated). */
+const HERO_FALLBACK = {
+  src: "/images/hero-wedding-hallway.webp",
+  alt: "Pengantin pria dan wanita berhadapan di lorong kayu yang diterangi cahaya keemasan",
+} as const;
+
 export const metadata: Metadata = {
   title: "Lenscraft Photography — Studio Foto Sinematik di Jakarta",
   description: hero.description,
@@ -42,7 +49,10 @@ export const metadata: Metadata = {
 export default async function HomePage() {
   const [photos, reviews] = await Promise.all([getPublicPhotos(), getApprovedReviews()]);
 
-  const heroPhoto = photos[0];
+  /** Only a wedding gallery can replace the hero: other categories (e.g. graduation)
+   *  would otherwise take the slot just by being the newest gallery. */
+  const heroPhoto = photos.find((photo) => photo.kategori === "wedding");
+  const heroImage = heroPhoto ?? HERO_FALLBACK;
   const featured = CATEGORIES.map((category) => ({
     category,
     photos: photos.filter((photo) => photo.kategori === category.slug),
@@ -68,7 +78,7 @@ export default async function HomePage() {
     name: siteConfig.name,
     url: siteConfig.url,
     description: siteConfig.description,
-    ...(heroPhoto ? { image: heroPhoto.src } : {}),
+    image: heroPhoto ? heroPhoto.src : new URL(HERO_FALLBACK.src, siteConfig.url).toString(),
     telephone: siteConfig.whatsappDisplay,
     email: siteConfig.email,
     priceRange: siteConfig.priceRange,
@@ -93,33 +103,23 @@ export default async function HomePage() {
 
         {/* 1 — HERO */}
         <section className="relative isolate flex min-h-[min(100svh,760px)] flex-col overflow-hidden bg-(--pub-ink-950) text-(--pub-text-on-dark) on-dark">
-          {!heroPhoto ? (
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 -z-10"
-              style={{
-                background:
-                  "radial-gradient(120% 100% at 82% 18%, rgba(184,133,92,0.22), transparent 62%), radial-gradient(90% 90% at 8% 92%, rgba(154,104,66,0.14), transparent 65%)",
-              }}
-            />
-          ) : null}
-          {heroPhoto ? (
-            <Image
-              src={heroPhoto.src}
-              alt={heroPhoto.alt}
-              fill
-              preload
-              sizes="100vw"
-              className="-z-10 object-cover"
-            />
-          ) : null}
-          {heroPhoto ? (
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 -z-10"
-              style={{ background: "var(--pub-overlay-hero)" }}
-            />
-          ) : null}
+          <Image
+            src={heroImage.src}
+            alt={heroImage.alt}
+            fill
+            preload
+            sizes="100vw"
+            className={`-z-10 object-cover ${heroPhoto ? "" : "object-[76%_center] md:object-top"}`}
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 -z-10"
+            style={{ background: "var(--pub-overlay-hero)" }}
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 -z-10 bg-(--pub-ink-950)/50 md:bg-transparent"
+          />
           <div
             aria-hidden="true"
             className="absolute inset-x-0 top-0 -z-10 h-1/3"

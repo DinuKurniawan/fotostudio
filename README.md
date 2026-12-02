@@ -10,6 +10,7 @@ Dokumen acuan: [`docs/PRD.md`](docs/PRD.md), [`docs/Design/DESIGN-SYSTEM.md`](do
 - **Booking mandiri** — pilih paket, ruang, tanggal, dan jam; ketersediaan dihitung dari booking aktif, `blocked_dates`, dan kalender studio. Slot dikunci lewat advisory lock PostgreSQL agar tidak terjadi double-booking.
 - **Jadwal ulang** — klien memindahkan jadwal sekali lewat `/booking/reschedule` menggunakan kode booking + email, paling lambat 48 jam sebelum sesi.
 - **Dashboard** — ringkasan, daftar/detail booking, kalender + blokir tanggal, klien, inbox pesan, pembayaran & invoice, laporan, pengaturan pengguna, dan area Manage (portofolio, blog, layanan, karier, testimoni, FAQ, studio).
+- **Login** — halaman masuk dua kolom: panel arsip galeri terbit sebagai konteks visual dan form dengan label, status pending, pesan error, serta captcha setelah 3 percobaan gagal.
 - **Konten publik** — galeri, blog, karier, testimoni, dan brand dibaca dari database dengan cache `minutes` dan tag `public-content`; paket, add-on, FAQ, dan legal dibaca dari konfigurasi `src/data`.
 - **Keamanan dasar** — sesi JWT httpOnly, verifikasi ulang user ke database, rate limit per klien, honeypot, validasi Zod, dan Cloudflare Turnstile pada form booking/kontak/ulasan (aktif saat secret diisi).
 
@@ -42,6 +43,10 @@ npm run dev
 `npm install` menjalankan `prisma generate` lewat `postinstall` dan menulis klien ke `src/generated/prisma` (gitignored). Jika generate gagal, jalankan `npx prisma generate` manual. Konfigurasi CLI Prisma ada di `prisma7.config.ts` (nama berkas yang dicari Prisma 7 lebih dulu), dan seed **tidak** berjalan otomatis setelah migrasi.
 
 Buka <http://localhost:3000>, dashboard di `/dashboard` (butuh login di `/login`).
+
+### Lingkungan lokal
+
+Arahkan `DATABASE_URL` di `.env` ke PostgreSQL lokal, bukan database produksi. Prisma CLI, migrasi, dan seed hanya membaca `.env`; `.env.local` hanya meng-override runtime Next.js. `npm run test:db` juga membaca `.env`, jadi pastikan nilainya non-produksi sebelum dijalankan.
 
 Deploy Vercel memakai `vercel-build`: migrasi hanya dijalankan saat `VERCEL_ENV=production`, sehingga build preview tidak menyentuh skema live.
 
@@ -81,6 +86,8 @@ Deploy Vercel memakai `vercel-build`: migrasi hanya dijalankan saat `VERCEL_ENV=
 ### Publik
 
 `/` · `/portofolio` · `/portofolio/[kategori]` · `/layanan` · `/studio` · `/tentang-kami` · `/testimoni` · `/blog` · `/blog/[slug]` · `/faq` · `/karier` · `/karier/[slug]` · `/kontak` · `/booking` · `/booking/reschedule` · `/syarat-ketentuan` · `/kebijakan-privasi`.
+
+Filter tab portofolio memakai query `?kategori=wedding|graduation|family|product|studio`; `/portofolio/[kategori]` tetap tersedia untuk tautan langsung dan metadata.
 
 ### Internal
 
@@ -136,7 +143,7 @@ fotostudio/
 │  │  ├─ layout.tsx              # root layout, metadata, font
 │  │  ├─ globals.css             # token warna, tipografi, utilitas
 │  │  ├─ page.tsx                # beranda
-│  │  ├─ (auth)/login/           # halaman + form login
+│  │  ├─ (auth)/login/           # login + panel arsip galeri
 │  │  ├─ (dashboard)/
 │  │  │  ├─ layout.tsx           # shell dashboard + sesi
 │  │  │  ├─ error.tsx            # error boundary dashboard
@@ -177,6 +184,7 @@ fotostudio/
 │  │     ├─ site-header.tsx · site-footer.tsx
 │  │     ├─ booking-wizard.tsx · calendar-slot-picker.tsx
 │  │     ├─ package-card.tsx · photo-gallery.tsx · review-grid.tsx
+│  │     ├─ category-tabs.tsx · page-hero.tsx · empty-state.tsx · cta-band.tsx
 │  │     ├─ contact-form.tsx · apply-form.tsx · review-form.tsx
 │  │     └─ turnstile.tsx · faq-search.tsx · post-list.tsx
 │  ├─ data/

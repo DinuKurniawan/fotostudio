@@ -18,12 +18,35 @@ const FRAME_SIZES = [
   "(min-width: 1280px) 16vw, (min-width: 1024px) 14vw, 100vw",
 ];
 
+type FramePhoto = { id: string; src: string; alt: string };
+
+/** Licensed stock (Unsplash License / Pexels License) for an empty archive only.
+ *  Sources: unsplash.com/photos/qQ01rvKkE0w, unsplash.com/photos/PPuWCyPxVCk,
+ *  pexels.com/photo/romantic-wedding-couple-under-soft-lights-30273657 */
+const FALLBACK_FRAMES: FramePhoto[] = [
+  {
+    id: "login-bride",
+    src: "/images/login/bride-dark.webp",
+    alt: "Pengantin wanita berdiri dekat jendela sambil memegang buket, diterangi cahaya hangat dari samping.",
+  },
+  {
+    id: "login-night",
+    src: "/images/login/couple-night.webp",
+    alt: "Pasangan pengantin berciuman di bawah rangkaian lampu kuning pada malam hari.",
+  },
+  {
+    id: "login-veil",
+    src: "/images/login/veil-clouds.webp",
+    alt: "Pengantin wanita berbalut veil putih yang tertiup angin di bawah langit berawan.",
+  },
+];
+
 function Frame({
   photo,
   index,
   priority = false,
 }: {
-  photo: Photo;
+  photo: FramePhoto;
   index: number;
   priority?: boolean;
 }) {
@@ -56,9 +79,10 @@ export default async function LoginPage() {
     console.error("Login page: gallery query failed, showing the empty archive.");
   }
   const featured = photos.find((item) => item.kategori === "wedding") ?? photos[0];
-  const frames = featured
+  const galleryFrames = featured
     ? [featured, ...photos.filter((item) => item.id !== featured.id).slice(0, 2)]
     : [];
+  const frames = galleryFrames.length > 0 ? galleryFrames : FALLBACK_FRAMES;
   const category = featured ? categoryOf(featured.kategori) : undefined;
   const caption = featured?.caption || featured?.alt;
 
