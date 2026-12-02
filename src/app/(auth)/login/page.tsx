@@ -4,6 +4,7 @@ import { LoginForm } from "./login-form";
 import { LenscraftMark } from "@/components/brand-mark";
 import { getPublicPhotos } from "@/lib/public/queries";
 import { categoryOf } from "@/lib/categories";
+import type { Photo } from "@/lib/photos";
 
 export const instant = false;
 
@@ -12,78 +13,173 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+const FRAME_SIZES = [
+  "(min-width: 1280px) 26vw, (min-width: 1024px) 23vw, 100vw",
+  "(min-width: 1280px) 16vw, (min-width: 1024px) 14vw, 100vw",
+];
+
+function Frame({
+  photo,
+  index,
+  priority = false,
+}: {
+  photo: Photo;
+  index: number;
+  priority?: boolean;
+}) {
+  return (
+    <figure className="relative min-h-0 overflow-hidden rounded-[2px] bg-(--pub-ink-800) ring-1 ring-white/12">
+      <Image
+        src={photo.src}
+        alt={photo.alt}
+        fill
+        priority={priority}
+        sizes={FRAME_SIZES[index === 0 ? 0 : 1]}
+        className="object-cover"
+      />
+      <span
+        aria-hidden="true"
+        className="absolute left-3 top-3 rounded-[2px] bg-black/45 px-1.5 py-0.5 text-[10px] font-medium tracking-[0.16em] text-white/80 tabular-nums backdrop-blur-sm"
+      >
+        {String(index + 1).padStart(2, "0")}
+      </span>
+    </figure>
+  );
+}
+
 export default async function LoginPage() {
-  const photos = await getPublicPhotos();
-  const photo = photos.find((item) => item.kategori === "wedding") ?? photos[0];
-  const category = photo ? categoryOf(photo.kategori) : undefined;
+  // The archive is decoration; a gallery outage must never close the door.
+  let photos: Photo[] = [];
+  try {
+    photos = await getPublicPhotos();
+  } catch {
+    console.error("Login page: gallery query failed, showing the empty archive.");
+  }
+  const featured = photos.find((item) => item.kategori === "wedding") ?? photos[0];
+  const frames = featured
+    ? [featured, ...photos.filter((item) => item.id !== featured.id).slice(0, 2)]
+    : [];
+  const category = featured ? categoryOf(featured.kategori) : undefined;
+  const caption = featured?.caption || featured?.alt;
 
   return (
-    <main className="grid min-h-full flex-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      {/* Left: one print from the gallery, labelled like a gallery placard.
-          Hidden below lg — the form is the whole page on a phone. */}
-      <aside className="relative hidden overflow-hidden bg-(--pub-ink-950) lg:block">
-        {photo ? (
-          <Image
-            src={photo.src}
-            alt={photo.alt}
-            fill
-            sizes="42vw"
-            className="object-cover"
-          />
-        ) : null}
-        <div
-          className="absolute inset-0 bg-linear-to-t from-(--pub-ink-950)/90 via-(--pub-ink-950)/10 to-(--pub-ink-950)/30"
-          aria-hidden="true"
-        />
+    <main className="min-h-dvh bg-(--dash-bg) p-3 sm:p-4 lg:p-6">
+      <div className="mx-auto flex min-h-[calc(100dvh-24px)] max-w-[1280px] flex-col overflow-hidden rounded-[24px] bg-(--dash-surface) sm:min-h-[calc(100dvh-32px)] lg:grid lg:min-h-[calc(100dvh-48px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:rounded-(--dash-radius-shell)">
+        {/* Left: the studio archive. Three frames, the way a proof sheet would
+            hold them — the form stays the only job on a phone. */}
+        <aside className="relative hidden overflow-hidden bg-(--pub-ink-950) lg:flex lg:flex-col">
+          <div className="flex h-full flex-col p-8 xl:p-10">
+            <div className="flex items-center gap-3">
+              <LenscraftMark
+                className="size-[18px] shrink-0 text-white"
+                dot="var(--dash-brand-500)"
+              />
+              <span className="text-[12px] font-semibold uppercase tracking-[0.16em] text-white">
+                Lenscraft
+              </span>
+              <span className="text-[11px] tracking-[0.08em] text-white/60">Photography</span>
+            </div>
 
-        <div className="relative flex h-full flex-col justify-between p-10 text-white">
-          <div className="flex items-center gap-3">
-            <LenscraftMark
-              className="size-[18px] shrink-0 text-white"
-              dot="var(--dash-brand-500)"
-            />
-            <span className="text-[13px] font-medium">Lenscraft</span>
-            <span className="text-[13px] text-white/60">Photography</span>
-          </div>
+            {frames.length > 0 ? (
+              frames.length > 2 ? (
+                <div className="my-8 grid min-h-0 flex-1 grid-cols-[1.45fr_1fr] gap-3">
+                  <Frame photo={frames[0]} index={0} priority />
+                  <div className="grid min-h-0 grid-rows-2 gap-3">
+                    <Frame photo={frames[1]} index={1} />
+                    <Frame photo={frames[2]} index={2} />
+                  </div>
+                </div>
+              ) : (
+                <div
+                  className={`my-8 grid min-h-0 flex-1 gap-3 ${
+                    frames.length === 2 ? "grid-cols-2" : ""
+                  }`}
+                >
+                  {frames.map((photo, index) => (
+                    <Frame key={photo.id} photo={photo} index={index} priority={index === 0} />
+                  ))}
+                </div>
+              )
+            ) : (
+              <div className="my-8 flex min-h-0 flex-1 flex-col justify-end">
+                <p className="max-w-[15ch] font-display text-[clamp(34px,3.4vw,48px)] leading-[1.06] text-white">
+                  Ruang kerja untuk setiap sesi.
+                </p>
+                <p className="mt-4 max-w-[30ch] text-[13px] leading-relaxed text-white/55">
+                  Arsip foto studio akan tampil di sini setelah galeri pertama diterbitkan.
+                </p>
+              </div>
+            )}
 
-          {photo ? (
-            <figure className="max-w-[30ch] border-t border-white/25 pt-4">
+            <figure className="border-t border-white/20 pt-4">
               <figcaption>
-                <span className="font-display text-[22px] leading-snug">{photo.caption}</span>
-                <span className="mt-1 block text-[12px] text-white/65">
-                  {category?.name ?? "Galeri studio"} — arsip studio, Jakarta
+                {caption ? (
+                  <span className="line-clamp-2 font-display text-[22px] leading-snug text-white">
+                    {caption}
+                  </span>
+                ) : (
+                  <span className="font-display text-[22px] leading-snug text-white">
+                    Arsip studio
+                  </span>
+                )}
+                <span className="mt-2 flex items-center justify-between gap-4 text-[10px] uppercase tracking-[0.16em] text-white/55">
+                  <span>{category?.name ?? "Galeri studio"}</span>
+                  <span>Jakarta</span>
                 </span>
               </figcaption>
             </figure>
-          ) : null}
-        </div>
-      </aside>
-
-      {/* Right: the form, on the dashboard's layered greys. */}
-      <div className="flex items-center justify-center bg-(--dash-bg) px-5 py-14 sm:px-10">
-        <section className="w-full max-w-[400px]">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <LenscraftMark
-              className="size-[18px] shrink-0 text-(--dash-ink)"
-              dot="var(--dash-brand-500)"
-            />
-            <span className="text-[13px] font-medium text-(--dash-ink)">Lenscraft</span>
           </div>
+        </aside>
 
-          <h1 className="text-[32px] font-semibold leading-[1.15] tracking-[-0.02em] text-(--dash-ink)">
-            Masuk
-          </h1>
-          <p className="mt-2 text-[14px] leading-relaxed text-(--dash-text-secondary)">
-            Dashboard internal studio — booking, klien, dan jadwal sesi.
-          </p>
+        {/* Right: the door. One centred column, no nested card. */}
+        <section className="flex flex-1 flex-col justify-center px-5 py-10 sm:px-10 lg:px-14 lg:py-14">
+          <div className="mx-auto w-full max-w-[440px]">
+            <div className="mb-10 flex items-center gap-3 lg:hidden">
+              <LenscraftMark
+                className="size-5 shrink-0 text-(--dash-ink)"
+                dot="var(--dash-brand-500)"
+              />
+              <span className="text-[12px] font-semibold uppercase tracking-[0.16em] text-(--dash-ink)">
+                Lenscraft
+              </span>
+              <span className="text-[11px] tracking-[0.08em] text-(--dash-text-tertiary)">
+                Photography
+              </span>
+            </div>
 
-          <div className="mt-8 rounded-[24px] bg-(--dash-surface) p-6 sm:p-8">
-            <LoginForm />
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-(--dash-brand-700)">
+              Dashboard internal
+            </p>
+            <h1 className="mt-3 text-[34px] font-semibold leading-[1.1] tracking-[-0.025em] text-(--dash-ink) sm:text-[36px]">
+              Masuk ke studio
+            </h1>
+            <p className="mt-3 max-w-[38ch] text-[14px] leading-relaxed text-(--dash-text-secondary)">
+              Kelola booking, klien, dan jadwal sesi dari satu tempat.
+            </p>
+
+            <div className="mt-8">
+              <LoginForm />
+            </div>
+
+            <div className="mt-8 flex items-start gap-3 border-t border-(--dash-border) pt-5">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 text-(--dash-text-tertiary)"
+              >
+                <rect x="4" y="10" width="16" height="10" rx="2" />
+                <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+              </svg>
+              <p className="text-[12px] leading-relaxed text-(--dash-text-tertiary)">
+                Akses terbatas untuk tim studio. Lupa kata sandi? Hubungi owner untuk atur ulang.
+              </p>
+            </div>
           </div>
-
-          <p className="mt-6 text-[12px] text-(--dash-text-tertiary)">
-            Lupa kata sandi? Hubungi owner studio untuk atur ulang.
-          </p>
         </section>
       </div>
     </main>

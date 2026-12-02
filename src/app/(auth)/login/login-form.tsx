@@ -6,7 +6,7 @@ import { login, type LoginState } from "@/lib/auth/actions";
 const initialState: LoginState = {};
 
 const FIELD =
-  "h-11 w-full rounded-[12px] border border-transparent bg-(--dash-surface-muted) px-3.5 text-[15px] text-(--dash-ink) outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-(--dash-text-tertiary) focus:border-(--dash-ink) focus:shadow-[0_0_0_3px_rgba(26,26,24,0.08)]";
+  "h-11 w-full rounded-(--dash-radius-inner) bg-(--dash-surface-muted) px-4 text-[14px] text-(--dash-ink) outline-none transition-[background-color] duration-150 placeholder:text-(--dash-text-secondary) hover:bg-(--dash-surface-sunken) focus:outline-2 focus:outline-offset-2 focus:outline-(--dash-ink)";
 
 function Eye({ open }: { open: boolean }) {
   return (
@@ -44,7 +44,7 @@ export function LoginForm() {
 
   return (
     <form action={action} className="flex flex-col">
-      <label htmlFor="email" className="mb-2 text-[13px] font-medium text-(--dash-text-secondary)">
+      <label htmlFor="email" className="mb-1.5 text-[13px] font-medium text-(--dash-text-secondary)">
         Email
       </label>
       <input
@@ -61,7 +61,7 @@ export function LoginForm() {
 
       <label
         htmlFor="password"
-        className="mt-5 mb-2 text-[13px] font-medium text-(--dash-text-secondary)"
+        className="mt-5 mb-1.5 text-[13px] font-medium text-(--dash-text-secondary)"
       >
         Kata sandi
       </label>
@@ -81,7 +81,7 @@ export function LoginForm() {
           onClick={() => setShowPassword((shown) => !shown)}
           aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
           aria-pressed={showPassword}
-          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-[12px] text-(--dash-text-tertiary) transition-colors hover:text-(--dash-ink) focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-(--dash-ink)"
+          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-(--dash-radius-inner) text-(--dash-text-tertiary) transition-colors hover:text-(--dash-ink) focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-(--dash-ink)"
         >
           <Eye open={showPassword} />
         </button>
@@ -105,7 +105,7 @@ export function LoginForm() {
               aria-label="Jawaban verifikasi"
               value={jawaban}
               onChange={(event) => setJawaban(event.target.value)}
-              className="h-9 w-20 rounded-[10px] border border-(--dash-border-strong) bg-(--dash-surface) px-2.5 text-center text-[15px] tabular-nums text-(--dash-ink) outline-none focus:border-(--dash-ink)"
+              className="h-10 w-20 rounded-(--dash-radius-sm) border border-(--dash-border-strong) bg-(--dash-surface) px-2.5 text-center text-[15px] tabular-nums text-(--dash-ink) outline-none focus:outline-2 focus:outline-offset-2 focus:outline-(--dash-ink)"
             />
           </div>
         </fieldset>
@@ -114,7 +114,7 @@ export function LoginForm() {
       {state.error ? (
         <p
           role="alert"
-          className="mt-5 rounded-[10px] border-l-2 border-(--dash-danger) bg-(--dash-danger-bg) px-3 py-2 text-[13px] leading-snug text-(--dash-danger)"
+          className="mt-5 rounded-[10px] border-l-2 border-(--dash-danger) bg-(--dash-danger-bg) px-3 py-2 text-[13px] leading-snug text-(--dash-danger-text)"
         >
           {state.error}
         </p>
@@ -123,9 +123,26 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={pending}
-        className="mt-6 h-12 rounded-[12px] bg-(--dash-ink) text-[15px] font-medium text-white transition-colors duration-150 hover:bg-[#2c2c29] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dash-ink) disabled:cursor-progress disabled:opacity-70"
+        className="mt-6 inline-flex h-12 items-center justify-center gap-2 rounded-(--dash-radius-btn) bg-(--dash-ink) px-6 text-[14px] font-medium text-(--dash-surface) transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dash-ink) disabled:cursor-progress disabled:opacity-45"
       >
-        {pending ? "Memeriksa…" : "Masuk"}
+        {pending ? (
+          <>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              aria-hidden="true"
+              className="size-4 animate-spin"
+            >
+              <path d="M12 3a9 9 0 1 0 9 9" />
+            </svg>
+            Memeriksa…
+          </>
+        ) : (
+          "Masuk"
+        )}
       </button>
 
       <p className="mt-4 text-[12px] leading-relaxed text-(--dash-text-tertiary)">
