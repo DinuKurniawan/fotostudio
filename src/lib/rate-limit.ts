@@ -20,7 +20,7 @@ export async function rateLimit(
   const window = Math.floor(Date.now() / (windowSeconds * 1000));
 
   if (redis) {
-    const bucket = `rl:${key}:${window}`;
+    const bucket = `${process.env.UPSTASH_KEY_PREFIX ?? ""}rl:${key}:${window}`;
     const count = await redis.incr(bucket);
     if (count === 1) await redis.expire(bucket, windowSeconds);
     return count <= limit;
