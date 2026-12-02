@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { LoginForm } from "./login-form";
+import { LenscraftMark } from "@/components/brand-mark";
 import { getPublicPhotos } from "@/lib/public/queries";
 import { categoryOf } from "@/lib/categories";
 
@@ -37,7 +38,10 @@ export default async function LoginPage() {
 
         <div className="relative flex h-full flex-col justify-between p-10 text-white">
           <div className="flex items-center gap-3">
-            <span className="size-2 rounded-full bg-(--dash-brand-500)" aria-hidden="true" />
+            <LenscraftMark
+              className="size-[18px] shrink-0 text-white"
+              dot="var(--dash-brand-500)"
+            />
             <span className="text-[13px] font-medium">Lenscraft</span>
             <span className="text-[13px] text-white/60">Photography</span>
           </div>
@@ -59,7 +63,10 @@ export default async function LoginPage() {
       <div className="flex items-center justify-center bg-(--dash-bg) px-5 py-14 sm:px-10">
         <section className="w-full max-w-[400px]">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <span className="size-2 rounded-full bg-(--dash-brand-500)" aria-hidden="true" />
+            <LenscraftMark
+              className="size-[18px] shrink-0 text-(--dash-ink)"
+              dot="var(--dash-brand-500)"
+            />
             <span className="text-[13px] font-medium text-(--dash-ink)">Lenscraft</span>
           </div>
 

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { siteConfig, whatsappLink } from "@/lib/site-config";
+import { LenscraftMark } from "@/components/brand-mark";
 import { ArrowRight, Mail, MapPin, Phone } from "./icons";
 
 export function SiteFooter() {
@@ -24,12 +25,17 @@ export function SiteFooter() {
       <div className="mx-auto w-full max-w-[1200px] px-6 py-16 md:px-10 md:py-20">
         <div className="grid gap-10 md:grid-cols-3 lg:grid-cols-5">
           <div>
-            <p className="flex flex-wrap items-baseline gap-2">
-              <span className="text-[13px] font-medium uppercase tracking-[0.22em] text-white">
-                Lenscraft
+            <Link href="/" className="inline-flex items-center gap-2.5">
+              <LenscraftMark className="size-8 shrink-0 text-white" />
+              <span className="flex flex-col gap-1">
+                <span className="text-[13px] font-medium uppercase tracking-[0.22em] text-white">
+                  Lenscraft
+                </span>
+                <span className="text-[9px] uppercase tracking-[0.2em] text-white/55">
+                  Photography
+                </span>
               </span>
-              <span className="text-[9px] uppercase tracking-[0.2em] text-white/55">Photography</span>
-            </p>
+            </Link>
             <p className="mt-4 text-[13px] leading-[1.65]">
               Studio fotografi di Jakarta sejak 2016. Lebih dari 400 sesi pengantin, keluarga,
               wisuda, dan brand.

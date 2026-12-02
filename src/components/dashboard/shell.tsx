@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import type { UserRole } from "@/generated/prisma/enums";
+import { LenscraftMark } from "@/components/brand-mark";
 import { ROLE_LABEL } from "@/lib/dashboard/format";
 import {
   IconBell,
@@ -112,7 +113,10 @@ export function DashboardShell({
             href="/dashboard"
             className="flex h-14 shrink-0 items-center gap-2.5 rounded-(--dash-radius-pill) bg-(--dash-surface-muted) px-3 sm:px-5"
           >
-            <span aria-hidden="true" className="size-2 rounded-full bg-(--dash-brand-500)" />
+            <LenscraftMark
+              className="size-[18px] shrink-0 text-(--dash-ink)"
+              dot="var(--dash-brand-500)"
+            />
             <span className="text-[13px] font-semibold uppercase tracking-[0.14em] text-(--dash-ink)">Lenscraft</span>
           </Link>
 

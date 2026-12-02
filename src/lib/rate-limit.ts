@@ -36,8 +36,15 @@ export async function rateLimit(
   return entry.count <= limit;
 }
 
-/** Best-effort client address from the proxy headers Next exposes. */
+/** Best-effort client address from the proxy headers Next exposes.
+ *  Trust the proxy-set x-real-ip, else the last x-forwarded-for hop (appended by
+ *  the nearest proxy). The first hop is client-controlled and spoofable.
+ *  ponytail: without either header the caller cannot be identified; give it its
+ *  own bucket so one anonymous client cannot lock out everyone else. Harden
+ *  with a trusted proxy header or an account-based limit if that is not enough. */
 export function clientKey(request: Request): string {
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
   const forwarded = request.headers.get("x-forwarded-for");
-  return forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  return forwarded?.split(",").at(-1)?.trim() || `anon:${crypto.randomUUID()}`;
 }

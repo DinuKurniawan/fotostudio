@@ -6,6 +6,7 @@ import { ADDONS, PACKAGES, formatRupiah, packageById } from "@/lib/packages";
 import { CATEGORIES } from "@/lib/categories";
 import { whatsappLink } from "@/lib/site-config";
 import { CalendarSlotPicker } from "./calendar-slot-picker";
+import { Turnstile } from "./turnstile";
 import { Check, Lock, ArrowRight, Search, Shield } from "./icons";
 
 type Step = 1 | 2 | 3 | 4 | 5;
@@ -63,6 +64,14 @@ export function BookingWizard({
   const [catatan, setCatatan] = useState("");
   const [kodePromo, setKodePromo] = useState("");
   const [setuju, setSetuju] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileAttempt, setTurnstileAttempt] = useState(0);
+
+  /** Tokens are single-use: remount the widget after any failed submit. */
+  function resetTurnstile() {
+    setTurnstileToken("");
+    setTurnstileAttempt((n) => n + 1);
+  }
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -165,6 +174,7 @@ export function BookingWizard({
           catatan,
           kodePromo,
           setuju: setuju ? "ya" : "tidak",
+          turnstileToken,
         }),
       });
 
@@ -182,6 +192,7 @@ export function BookingWizard({
         setNotice(result.message ?? "Slot sudah terisi.");
         setSuggestions(result.conflict?.slots ?? []);
         setWaktu("");
+        resetTurnstile();
         goToStep(2);
         return;
       }
@@ -189,6 +200,7 @@ export function BookingWizard({
       if (!result.ok) {
         setErrors(result.errors ?? {});
         setNotice(result.message ?? "Booking gagal dibuat. Periksa isian lalu coba lagi.");
+        resetTurnstile();
         return;
       }
 
@@ -205,6 +217,7 @@ export function BookingWizard({
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       setNotice("Gagal terhubung. Periksa koneksi lalu coba lagi.");
+      resetTurnstile();
     } finally {
       setBusy(false);
     }
@@ -560,6 +573,10 @@ export function BookingWizard({
                 {notice}
               </p>
             ) : null}
+
+            <div className="mt-4">
+              <Turnstile key={turnstileAttempt} onToken={setTurnstileToken} />
+            </div>
 
             <div className="mt-8 flex flex-wrap gap-3">
               <button

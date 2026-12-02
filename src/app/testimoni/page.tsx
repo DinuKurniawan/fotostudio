@@ -22,6 +22,7 @@ export const metadata: Metadata = {
     title: "Testimoni & Klien — Lenscraft Photography",
     description: "Ulasan klien, logo brand, dan studi kasus singkat.",
     url: "/testimoni",
+    images: [siteConfig.ogImage],
   },
 };
 

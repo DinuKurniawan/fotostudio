@@ -6,6 +6,13 @@ export const siteConfig = {
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://lenscraft.example",
   description:
     "Studio fotografi profesional di Jakarta untuk pernikahan, keluarga, wisuda, dan brand.",
+  /** Shared Open Graph / Twitter card, served from /public. */
+  ogImage: {
+    url: "/brand/lenscraft/og-image.png",
+    width: 1200,
+    height: 630,
+    alt: "Lenscraft Photography — studio fotografi sinematik di Jakarta",
+  },
   email: "hello@lenscraft.example",
   /** Digits only, with country code — used for wa.me links. */
   whatsapp: "6281234567890",
@@ -41,7 +48,7 @@ export const siteConfig = {
     { label: "YouTube", href: "https://youtube.com" },
   ],
   /** Fill in `.env` — no secrets here, only public IDs. */
-  turnstileSiteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "",
+  turnstileSiteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITEKEY ?? "",
 } as const;
 
 export function whatsappLink(message: string): string {

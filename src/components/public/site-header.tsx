@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { LenscraftMark } from "@/components/brand-mark";
 import { Close, Menu } from "./icons";
 
 const NAV = [
@@ -37,7 +38,8 @@ export function SiteHeader({ active }: { active?: string }) {
           solid ? "h-[68px]" : "h-16 md:h-20"
         }`}
       >
-        <Link href="/" className="flex items-baseline gap-2">
+        <Link href="/" className="flex items-center gap-2.5">
+          <LenscraftMark className="size-8 shrink-0 text-white" />
           <span className="text-[13px] font-medium uppercase tracking-[0.22em]">Lenscraft</span>
           <span className="hidden text-[9px] uppercase tracking-[0.2em] text-white/55 sm:inline">
             Photography

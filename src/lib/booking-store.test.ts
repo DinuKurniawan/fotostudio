@@ -9,6 +9,26 @@ const ROOM = "studio-a";
 const EMAIL = "integration-booking@example.test";
 
 test(
+  "slot conflicts are recognised from the app signal and the DB index",
+  { skip: enabled ? false : "DATABASE_URL tidak di-set" },
+  async () => {
+    const { SlotTakenError, isSlotConflict } = await import("./booking-store");
+    assert.equal(isSlotConflict(new SlotTakenError()), true);
+    assert.equal(
+      isSlotConflict({ code: "P2002", message: "Unique constraint failed on the constraint: `bookings_kode_key`" }),
+      false,
+    );
+    assert.equal(
+      isSlotConflict({
+        code: "P2002",
+        meta: { driverAdapterError: { cause: { constraint: { index: "bookings_active_slot_key" } } } },
+      }),
+      true,
+    );
+  },
+);
+
+test(
   "public booking is persisted and blocks overlapping slots",
   { skip: enabled ? false : "DATABASE_URL tidak di-set" },
   async () => {
@@ -66,6 +86,76 @@ test(
         if (row) await prisma.booking.delete({ where: { id: row.id } });
       }
       await prisma.client.deleteMany({ where: { email: EMAIL } });
+      await prisma.$disconnect();
+    }
+  },
+);
+
+test(
+  "blocking a date mid-flight stops the booking waiting on its room lock",
+  { skip: enabled ? false : "DATABASE_URL tidak di-set" },
+  async () => {
+    const [
+      { DateBlockedError, createBooking },
+      { prisma },
+      { packageById },
+      { priceOf },
+      { Client },
+    ] = await Promise.all([
+      import("./booking-store"),
+      import("./prisma"),
+      import("./packages"),
+      import("./booking"),
+      import("pg"),
+    ]);
+
+    const pkg = packageById("wedding-essential");
+    assert.ok(pkg);
+    const date = "2027-03-12";
+    const email = "blocked-midflight@example.test";
+    const day = new Date(`${date}T00:00:00.000Z`);
+    const blocker = new Client({ connectionString: process.env.DATABASE_URL });
+    await blocker.connect();
+
+    try {
+      // Hold the room-day lock the way blockDate does, then block the date and
+      // release: the booking that queued behind the lock must see the block.
+      await blocker.query("BEGIN");
+      await blocker.query("SELECT pg_advisory_xact_lock(hashtext($1)::bigint)", [`booking:${date}:${ROOM}`]);
+
+      const pending = createBooking(
+        {
+          paket: pkg.id,
+          ruang: ROOM,
+          tanggal: date,
+          waktu: "09:00",
+          addons: [],
+          nama: "Blocked Midflight",
+          whatsapp: "081234567890",
+          email,
+          jumlahOrang: 2,
+          catatan: "",
+          kodePromo: "",
+          setuju: "ya",
+          turnstileToken: "",
+          honeypot: "",
+        },
+        pkg,
+        priceOf(pkg, 0),
+      );
+
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await prisma.blockedDate.create({ data: { tanggal: day, alasan: "Integration test" } });
+      await blocker.query("COMMIT");
+
+      await assert.rejects(pending, (error: unknown) => error instanceof DateBlockedError);
+      assert.equal(await prisma.booking.count({ where: { email } }), 0);
+    } finally {
+      await blocker.query("ROLLBACK").catch(() => {});
+      await blocker.end();
+      await prisma.blockedDate.deleteMany({ where: { tanggal: day } });
+      await prisma.booking.deleteMany({ where: { email } });
+      await prisma.client.deleteMany({ where: { email } });
       await prisma.$disconnect();
     }
   },

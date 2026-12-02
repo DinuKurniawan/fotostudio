@@ -9,6 +9,7 @@ import { PackageCompare } from "@/components/public/package-compare";
 import { CtaBand } from "@/components/public/cta-band";
 import { ArrowRight } from "@/components/public/icons";
 import { CATEGORIES } from "@/lib/categories";
+import { siteConfig } from "@/lib/site-config";
 import { getPublicPhotos } from "@/lib/public/queries";
 import { ADDONS, formatRupiah, packagesOf } from "@/lib/packages";
 
@@ -22,6 +23,7 @@ export const metadata: Metadata = {
     description:
       "Paket foto wedding, graduation, family, product, dan self-photo studio dalam Rupiah.",
     url: "/layanan",
+    images: [siteConfig.ogImage],
   },
 };
 

@@ -8,6 +8,7 @@ import { PostList } from "@/components/public/post-list";
 import { EmptyState } from "@/components/public/empty-state";
 import { ArrowRight } from "@/components/public/icons";
 import { formatDate, postCategories, readingTime } from "@/lib/posts";
+import { siteConfig } from "@/lib/site-config";
 import { getPublicPosts } from "@/lib/public/queries";
 
 const BLUR =
@@ -22,6 +23,7 @@ export const metadata: Metadata = {
     title: "Journal — Lenscraft Photography",
     description: "Catatan studio soal persiapan sesi, pose, outfit, dan di balik layar.",
     url: "/blog",
+    images: [siteConfig.ogImage],
   },
 };
 

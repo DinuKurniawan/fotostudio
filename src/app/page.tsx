@@ -30,8 +30,12 @@ export const metadata: Metadata = {
   title: "Lenscraft Photography — Studio Foto Sinematik di Jakarta",
   description: hero.description,
   openGraph: {
+    type: "website",
+    locale: "id_ID",
+    siteName: "Lenscraft Photography",
     title: "Lenscraft Photography",
     description: hero.description,
+    images: [siteConfig.ogImage],
   },
 };
 

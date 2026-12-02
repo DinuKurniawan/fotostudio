@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
 import { contactSchema } from "@/lib/validation";
+import { verifyTurnstile } from "@/lib/turnstile";
 
 /** Public contact form. Messages land in the dashboard inbox as NEW. */
 export async function POST(request: Request) {
@@ -34,14 +35,28 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  await prisma.message.create({
-    data: {
-      nama: parsed.data.nama,
-      email: parsed.data.email,
-      subjek: parsed.data.subjek,
-      pesan: parsed.data.pesan,
-    },
-  });
+  if (!(await verifyTurnstile(parsed.data.turnstileToken, request.headers.get("host") ?? undefined))) {
+    return NextResponse.json(
+      { ok: false, message: "Verifikasi keamanan gagal. Muat ulang halaman lalu coba lagi." },
+      { status: 422 },
+    );
+  }
+
+  try {
+    await prisma.message.create({
+      data: {
+        nama: parsed.data.nama,
+        email: parsed.data.email,
+        subjek: parsed.data.subjek,
+        pesan: parsed.data.pesan,
+      },
+    });
+  } catch {
+    return NextResponse.json(
+      { ok: false, message: "Pesan gagal dikirim. Coba lagi beberapa saat." },
+      { status: 500 },
+    );
+  }
 
   return NextResponse.json({ ok: true });
 }

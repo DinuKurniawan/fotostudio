@@ -226,7 +226,7 @@ export const bookingFormSchema = requestSchema.extend({
   kodePromo: z.string().trim().max(40).optional().default(""),
   setuju: z.literal("ya", "Persetujuan Syarat & Ketentuan wajib."),
   turnstileToken: z.string().optional().default(""),
-  honeypot: z.string().max(0).optional().default(""),
+  honeypot: z.string().max(200).optional().default(""),
 });
 
 export type BookingFormInput = z.infer<typeof bookingFormSchema>;

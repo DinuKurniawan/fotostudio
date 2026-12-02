@@ -1,8 +1,18 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth/session";
+import {
+  DateBlockedError,
+  SLOT_TX_OPTIONS,
+  busySlots,
+  isDateBlocked,
+  isSlotConflict,
+  nextKode,
+  slotLockKey,
+} from "@/lib/booking-store";
+import { ROOMS, occupiedStarts, packageDuration } from "@/lib/booking";
 import { PACKAGES } from "@/lib/packages";
 import { notifyStudio } from "@/lib/notify";
 import { jakartaToday } from "./format";
@@ -129,40 +139,68 @@ export async function createManualBooking(formData: FormData) {
   const tanggal = dateOnly(tanggalRaw);
 
   const dp = Math.round(total * 0.3);
-  const last = await prisma.booking.findFirst({ orderBy: { kode: "desc" }, select: { kode: true } });
-  const lastNumber = Number(last?.kode.replace(/\D/g, "") ?? 0);
-  const kode = `BKG-${String(lastNumber + 1).padStart(6, "0")}`;
+  const paketId = PACKAGES.find((pkg) => pkg.nama === paketNama)?.id ?? "manual";
+  const wanted = occupiedStarts(waktu, packageDuration(paketId, paketNama));
+  const slotTaken = new Error(`Slot ${waktu} di ${ruang} sudah terisi.`);
 
-  const client = await prisma.client.upsert({
-    where: { email },
-    update: { nama, whatsapp },
-    create: { nama, email, whatsapp },
-  });
+  let booking: { id: string; kode: string } | null = null;
+  let slotBlocked = false;
+  for (let attempt = 0; attempt < 3 && !booking; attempt += 1) {
+    const kode = await nextKode(prisma);
+    try {
+      const created = await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${slotLockKey(tanggalRaw, ruang)})::bigint)`;
+        const busy = await busySlots(tx, tanggalRaw, ruang);
+        if (wanted.some((start) => busy.has(start))) return null;
+        if (await isDateBlocked(tx, tanggalRaw)) throw new DateBlockedError();
 
-  const booking = await prisma.booking.create({
-    data: {
-      kode,
-      clientId: client.id,
-      nama,
-      email,
-      whatsapp,
-      paketId: PACKAGES.find((pkg) => pkg.nama === paketNama)?.id ?? "manual",
-      paketNama,
-      kategori,
-      tanggal,
-      waktu,
-      ruang,
-      jumlahOrang: Number.isFinite(jumlahOrang) ? jumlahOrang : 2,
-      total,
-      dp,
-      catatan: String(formData.get("catatan") ?? "").trim() || null,
-    },
-  });
+        const client = await tx.client.upsert({
+          where: { email },
+          update: { nama, whatsapp },
+          create: { nama, email, whatsapp },
+        });
+
+        return tx.booking.create({
+          data: {
+            kode,
+            clientId: client.id,
+            nama,
+            email,
+            whatsapp,
+            paketId,
+            paketNama,
+            kategori,
+            tanggal,
+            waktu,
+            ruang,
+            jumlahOrang: Number.isFinite(jumlahOrang) ? jumlahOrang : 2,
+            total,
+            dp,
+            catatan: String(formData.get("catatan") ?? "").trim() || null,
+          },
+        });
+      }, SLOT_TX_OPTIONS);
+
+      if (!created) {
+        slotBlocked = true;
+        break;
+      }
+      booking = created;
+    } catch (error) {
+      if (error instanceof DateBlockedError) throw new Error(`Tanggal ${tanggalRaw} diblokir studio.`);
+      if (isSlotConflict(error)) throw slotTaken;
+      if ((error as { code?: string }).code !== "P2002") throw error;
+    }
+  }
+  if (!booking) {
+    if (slotBlocked) throw slotTaken;
+    throw new Error("Gagal membuat nomor booking. Coba lagi.");
+  }
 
   await log("Buat booking manual", "Booking", booking.id, booking.id);
   revalidatePath("/dashboard/bookings");
   revalidatePath("/dashboard");
-  return kode;
+  return booking.kode;
 }
 
 export async function createInvoice(formData: FormData) {
@@ -211,7 +249,7 @@ export async function markMessage(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const status = String(formData.get("status") ?? "ARCHIVED");
   if (status !== "NEW" && status !== "REPLIED" && status !== "ARCHIVED") throw new Error("Status tidak valid");
-  await prisma.message.update({ where: { id }, data: { status, repliedAt: status === "REPLIED" ? new Date() : undefined } });
+  await prisma.message.update({ where: { id }, data: { status, repliedAt: status === "REPLIED" ? new Date() : null } });
   revalidatePath("/dashboard/inbox");
   revalidatePath("/dashboard", "layout");
 }
@@ -223,10 +261,25 @@ export async function moderateTestimonial(formData: FormData) {
     const status = String(formData.get("status") ?? "APPROVED");
     if (status !== "PENDING" && status !== "APPROVED" && status !== "HIDDEN") throw new Error("Status tidak valid");
     await prisma.testimonial.update({ where: { id }, data: { status } });
+    updateTag("public-content");
     revalidatePath("/dashboard/manage/testimoni");
     return;
   }
   throw new Error("Tidak punya akses");
+}
+
+export async function toggleHomepageReview(formData: FormData) {
+  const user = await requireUser();
+  if (user.role !== "EDITOR" && user.role !== "OWNER") throw new Error("Tidak punya akses");
+  const id = String(formData.get("id") ?? "");
+  const current = await prisma.testimonial.findUnique({ where: { id }, select: { tampilDiHome: true } });
+  if (!current) throw new Error("Ulasan tidak ditemukan");
+  await prisma.testimonial.update({
+    where: { id },
+    data: { tampilDiHome: !current.tampilDiHome },
+  });
+  updateTag("public-content");
+  revalidatePath("/dashboard/manage/testimoni");
 }
 
 export async function toggleUserActive(formData: FormData) {
@@ -248,26 +301,33 @@ export async function blockDate(formData: FormData) {
   const alasan = String(formData.get("alasan") ?? "").trim();
   if (!tanggal || !alasan) throw new Error("Tanggal dan alasan wajib diisi");
   const date = dateOnly(tanggal);
-  await prisma.blockedDate.upsert({
-    where: { tanggal: date },
-    update: { alasan },
-    create: { tanggal: date, alasan },
-  });
-  await log(`Blokir tanggal ${tanggal}`, "BlockedDate", tanggal);
 
-  // Policy: blocking a date cancels the sessions still on it.
-  const aktif = await prisma.booking.findMany({
-    where: { tanggal: date, status: { in: ["PENDING", "CONFIRMED", "IN_PROGRESS"] } },
-    select: { id: true, kode: true, nama: true },
-  });
-  if (aktif.length > 0) {
-    await prisma.$transaction([
-      prisma.booking.updateMany({
-        where: { id: { in: aktif.map((row) => row.id) } },
+  // Queue behind every booking already writing to this date (bookings take the
+  // same room-day locks), then write the block and cancel under those locks so
+  // no session can land on the date after the block is committed.
+  const aktif = await prisma.$transaction(async (tx) => {
+    for (const room of ROOMS) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${slotLockKey(tanggal, room.id)})::bigint)`;
+    }
+
+    await tx.blockedDate.upsert({
+      where: { tanggal: date },
+      update: { alasan },
+      create: { tanggal: date, alasan },
+    });
+
+    // Policy: blocking a date cancels the sessions still on it.
+    const rows = await tx.booking.findMany({
+      where: { tanggal: date, status: { in: ["PENDING", "CONFIRMED", "IN_PROGRESS"] } },
+      select: { id: true, kode: true, nama: true },
+    });
+    if (rows.length > 0) {
+      await tx.booking.updateMany({
+        where: { id: { in: rows.map((row) => row.id) } },
         data: { status: "CANCELLED" },
-      }),
-      prisma.activityLog.createMany({
-        data: aktif.map((row) => ({
+      });
+      await tx.activityLog.createMany({
+        data: rows.map((row) => ({
           actorId: user.id,
           actorNama: user.name,
           aksi: "Dibatalkan otomatis: tanggal diblokir",
@@ -275,8 +335,14 @@ export async function blockDate(formData: FormData) {
           entitasId: row.id,
           bookingId: row.id,
         })),
-      }),
-    ]);
+      });
+    }
+    return rows;
+  }, SLOT_TX_OPTIONS);
+
+  await log(`Blokir tanggal ${tanggal}`, "BlockedDate", tanggal);
+
+  if (aktif.length > 0) {
     await notifyStudio(
       `${aktif.length} booking dibatalkan karena tanggal ${tanggal} diblokir: ${aktif
         .map((row) => `${row.kode} (${row.nama})`)
@@ -293,6 +359,7 @@ export async function unblockDate(formData: FormData) {
   const user = await requireUser();
   if (user.role === "EDITOR") throw new Error("Tidak punya akses");
   const id = String(formData.get("id") ?? "");
-  await prisma.blockedDate.delete({ where: { id } });
+  const block = await prisma.blockedDate.delete({ where: { id } });
+  await log(`Buka blokir tanggal ${block.tanggal.toISOString().slice(0, 10)}`, "BlockedDate", id);
   revalidatePath("/dashboard/calendar");
 }

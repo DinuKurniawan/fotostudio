@@ -7,6 +7,7 @@ import { CategoryTabs } from "@/components/public/category-tabs";
 import { PhotoGallery } from "@/components/public/photo-gallery";
 import { EmptyState } from "@/components/public/empty-state";
 import { CATEGORIES, categoryOf } from "@/lib/categories";
+import { siteConfig } from "@/lib/site-config";
 import { getPublicPhotos } from "@/lib/public/queries";
 import { CtaBand } from "@/components/public/cta-band";
 
@@ -20,6 +21,7 @@ export const metadata: Metadata = {
     description:
       "Kumpulan karya Lenscraft Photography: wedding, graduation, family, product, dan self-photo studio di Jakarta.",
     url: "/portofolio",
+    images: [siteConfig.ogImage],
   },
 };
 

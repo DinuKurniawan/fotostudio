@@ -32,6 +32,7 @@ export async function generateMetadata({
       title: `${job.posisi} — Lenscraft Photography`,
       description: job.ringkas,
       url: `/karier/${job.slug}`,
+      images: [siteConfig.ogImage],
     },
   };
 }

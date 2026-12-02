@@ -36,7 +36,11 @@ export default async function TestimonialsManagePage() {
                 <p className="mt-3 text-[14px] leading-6 text-(--dash-ink)">“{review.kutipan}”</p>
                 {canModerate ? (
                   <div className="mt-4">
-                    <ModerationButtons id={review.id} status={review.status} />
+                    <ModerationButtons
+                      id={review.id}
+                      status={review.status}
+                      tampilDiHome={review.tampilDiHome}
+                    />
                   </div>
                 ) : null}
               </li>

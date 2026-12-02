@@ -26,6 +26,7 @@ export const metadata: Metadata = {
     title: "Tentang Kami — Lenscraft Photography",
     description: "Visi, misi, dan nilai studio Lenscraft Photography.",
     url: "/tentang-kami",
+    images: [siteConfig.ogImage],
   },
 };
 

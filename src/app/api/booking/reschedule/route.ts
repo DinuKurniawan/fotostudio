@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getAvailability } from "@/lib/booking-store";
-import { RESCHEDULE_CONFIG, rescheduleBlockedReason } from "@/lib/booking";
+import { SLOT_TX_OPTIONS, busySlots, getAvailability, isSlotConflict } from "@/lib/booking-store";
+import {
+  RESCHEDULE_CONFIG,
+  occupiedStarts,
+  packageDuration,
+  rescheduleBlockedReason,
+} from "@/lib/booking";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
 import { notifyStudio } from "@/lib/notify";
 
@@ -80,65 +85,111 @@ export async function POST(request: Request) {
   }
   const data = parsed.data;
 
-  const booking = await prisma.booking.findUnique({ where: { kode: data.kode } });
-  if (!booking || booking.email.toLowerCase() !== data.email.toLowerCase()) {
+  try {
+    const booking = await prisma.booking.findUnique({ where: { kode: data.kode } });
+    if (!booking || booking.email.toLowerCase() !== data.email.toLowerCase()) {
+      return NextResponse.json(
+        { ok: false, message: "Kode booking dan email tidak cocok." },
+        { status: 404 },
+      );
+    }
+
+    const currentTanggal = dayOf(booking.tanggal);
+    const blocked = rescheduleBlockedReason(booking.status, currentTanggal, booking.waktu);
+    if (blocked) return NextResponse.json({ ok: false, message: blocked }, { status: 409 });
+
+    if (data.tanggal === currentTanggal && data.waktu === booking.waktu) {
+      return NextResponse.json(
+        { ok: false, message: "Pilih tanggal atau jam yang berbeda dari jadwal sekarang." },
+        { status: 409 },
+      );
+    }
+
+    const availability = await getAvailability(data.tanggal, booking.paketId, booking.ruang, booking.id);
+    const slot = availability.slots.find((entry) => entry.waktu === data.waktu);
+    if (!slot || slot.status !== "TERSEDIA") {
+      return NextResponse.json(
+        {
+          ok: false,
+          message: availability.closed
+            ? availability.closed
+            : `Slot ${data.waktu} sudah tidak tersedia.`,
+        },
+        { status: 409 },
+      );
+    }
+
+    // Serialise moves of this booking (the once-only limit) and of the target
+    // room-day (the slot), then re-check both inside the transaction.
+    const outcome = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`reschedule:${booking.id}`})::bigint)`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`booking:${data.tanggal}:${booking.ruang}`})::bigint)`;
+
+      const blockedTarget = await tx.blockedDate.findUnique({
+        where: { tanggal: new Date(`${data.tanggal}T00:00:00.000Z`) },
+        select: { id: true },
+      });
+      if (blockedTarget) return "blocked" as const;
+
+      const used = await tx.activityLog.count({
+        where: { bookingId: booking.id, aksi: { startsWith: "Jadwal ulang" } },
+      });
+      if (used >= RESCHEDULE_CONFIG.maxPerBooking) return "limit" as const;
+
+      const busy = await busySlots(tx, data.tanggal, booking.ruang, booking.id);
+      const wanted = occupiedStarts(data.waktu, packageDuration(booking.paketId, booking.paketNama));
+      if (wanted.some((start) => busy.has(start))) return "slot" as const;
+
+      await tx.booking.update({
+        where: { id: booking.id },
+        data: { tanggal: new Date(`${data.tanggal}T00:00:00.000Z`), waktu: data.waktu },
+      });
+      await tx.activityLog.create({
+        data: {
+          actorNama: "Situs",
+          aksi: `Jadwal ulang ke ${data.tanggal} ${data.waktu}`,
+          entitas: "Booking",
+          entitasId: booking.id,
+          bookingId: booking.id,
+        },
+      });
+      return "ok" as const;
+    }, SLOT_TX_OPTIONS);
+
+    if (outcome === "blocked") {
+      return NextResponse.json(
+        { ok: false, message: "Tanggal tersebut sudah diblokir studio. Pilih tanggal lain." },
+        { status: 409 },
+      );
+    }
+    if (outcome === "limit") {
+      return NextResponse.json(
+        { ok: false, message: "Jadwal ulang hanya bisa dilakukan satu kali." },
+        { status: 409 },
+      );
+    }
+    if (outcome === "slot") {
+      return NextResponse.json(
+        { ok: false, message: `Slot ${data.waktu} sudah tidak tersedia.` },
+        { status: 409 },
+      );
+    }
+
+    await notifyStudio(
+      `Jadwal ulang ${booking.kode} (${booking.nama}): ${currentTanggal} ${booking.waktu} → ${data.tanggal} ${data.waktu}.`,
+    );
+
+    return NextResponse.json({ ok: true, tanggal: data.tanggal, waktu: data.waktu });
+  } catch (error) {
+    if (isSlotConflict(error)) {
+      return NextResponse.json(
+        { ok: false, message: `Slot ${data.waktu} sudah tidak tersedia.` },
+        { status: 409 },
+      );
+    }
     return NextResponse.json(
-      { ok: false, message: "Kode booking dan email tidak cocok." },
-      { status: 404 },
+      { ok: false, message: "Jadwal ulang gagal diproses. Coba lagi beberapa saat." },
+      { status: 500 },
     );
   }
-
-  const currentTanggal = dayOf(booking.tanggal);
-  const blocked = rescheduleBlockedReason(booking.status, currentTanggal, booking.waktu);
-  if (blocked) return NextResponse.json({ ok: false, message: blocked }, { status: 409 });
-
-  const used = await prisma.activityLog.count({
-    where: { bookingId: booking.id, aksi: { startsWith: "Jadwal ulang" } },
-  });
-  if (used >= RESCHEDULE_CONFIG.maxPerBooking) {
-    return NextResponse.json(
-      { ok: false, message: "Jadwal ulang hanya bisa dilakukan satu kali." },
-      { status: 409 },
-    );
-  }
-
-  if (data.tanggal === currentTanggal && data.waktu === booking.waktu) {
-    return NextResponse.json(
-      { ok: false, message: "Pilih tanggal atau jam yang berbeda dari jadwal sekarang." },
-      { status: 409 },
-    );
-  }
-
-  const availability = await getAvailability(data.tanggal, booking.paketId, booking.ruang, booking.id);
-  const slot = availability.slots.find((entry) => entry.waktu === data.waktu);
-  if (!slot || slot.status !== "TERSEDIA") {
-    return NextResponse.json(
-      {
-        ok: false,
-        message: availability.closed
-          ? availability.closed
-          : `Slot ${data.waktu} sudah tidak tersedia.`,
-      },
-      { status: 409 },
-    );
-  }
-
-  await prisma.booking.update({
-    where: { id: booking.id },
-    data: { tanggal: new Date(`${data.tanggal}T00:00:00.000Z`), waktu: data.waktu },
-  });
-  await prisma.activityLog.create({
-    data: {
-      actorNama: "Situs",
-      aksi: `Jadwal ulang ke ${data.tanggal} ${data.waktu}`,
-      entitas: "Booking",
-      entitasId: booking.id,
-      bookingId: booking.id,
-    },
-  });
-  await notifyStudio(
-    `Jadwal ulang ${booking.kode} (${booking.nama}): ${currentTanggal} ${booking.waktu} → ${data.tanggal} ${data.waktu}.`,
-  );
-
-  return NextResponse.json({ ok: true, tanggal: data.tanggal, waktu: data.waktu });
 }

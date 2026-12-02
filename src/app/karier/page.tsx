@@ -21,6 +21,7 @@ export const metadata: Metadata = {
     title: "Karier — Lenscraft Photography",
     description: "Lowongan fotografer, editor, MUA, dan admin studio di Jakarta Selatan.",
     url: "/karier",
+    images: [siteConfig.ogImage],
   },
 };
 

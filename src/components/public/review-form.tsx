@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Star, Check } from "./icons";
+import { Turnstile } from "./turnstile";
 
 const FIELD =
   "h-11 w-full rounded-[2px] border border-(--pub-border-strong) bg-white px-4 text-sm outline-none focus:border-(--pub-copper-700) focus:ring-3 focus:ring-(--pub-copper-700)/25";
@@ -11,6 +12,14 @@ export function ReviewForm() {
   const [rating, setRating] = useState(0);
   const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileAttempt, setTurnstileAttempt] = useState(0);
+
+  /** Tokens are single-use: remount the widget after any failed submit. */
+  function resetTurnstile() {
+    setTurnstileToken("");
+    setTurnstileAttempt((n) => n + 1);
+  }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,12 +36,15 @@ export function ReviewForm() {
           sesi: String(new FormData(form).get("sesi") ?? ""),
           kutipan: String(new FormData(form).get("kutipan") ?? ""),
           rating,
+          honeypot: String(new FormData(form).get("honeypot") ?? ""),
+          turnstileToken,
         }),
       });
       const result = (await response.json()) as { ok: boolean; message?: string };
       if (!result.ok) {
         setError(result.message ?? "Ulasan belum terkirim. Periksa isian lalu coba lagi.");
         setStatus("idle");
+        resetTurnstile();
         return;
       }
       form.reset();
@@ -41,6 +53,7 @@ export function ReviewForm() {
     } catch {
       setError("Gagal terhubung. Periksa koneksi lalu coba lagi.");
       setStatus("idle");
+      resetTurnstile();
     }
   }
 
@@ -124,6 +137,14 @@ export function ReviewForm() {
           className={`${FIELD} h-auto min-h-[112px] py-3`}
         />
       </div>
+
+      {/* Honeypot: hidden from people, irresistible to bots. */}
+      <div aria-hidden="true" className="hidden">
+        <label htmlFor="review-website">Website</label>
+        <input id="review-website" name="honeypot" tabIndex={-1} autoComplete="off" />
+      </div>
+
+      <Turnstile key={turnstileAttempt} onToken={setTurnstileToken} />
 
       {error ? (
         <p role="alert" className="text-sm text-(--pub-error)">

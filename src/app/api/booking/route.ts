@@ -5,10 +5,17 @@ import {
   normaliseWa,
   priceOf,
 } from "@/lib/booking";
-import { createBooking, getAvailability, suggestFreeSlots } from "@/lib/booking-store";
+import {
+  DateBlockedError,
+  createBooking,
+  getAvailability,
+  isSlotConflict,
+  suggestFreeSlots,
+} from "@/lib/booking-store";
 import { ADDONS, packageById } from "@/lib/packages";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
 import { notifyStudio } from "@/lib/notify";
+import { verifyTurnstile } from "@/lib/turnstile";
 
 export type CreateResult =
   | { ok: true; kode: string; total: number; dp: number }
@@ -62,6 +69,13 @@ export async function POST(request: Request) {
     );
   }
 
+  if (!(await verifyTurnstile(data.turnstileToken, request.headers.get("host") ?? undefined))) {
+    return NextResponse.json(
+      { ok: false, message: "Verifikasi keamanan gagal. Muat ulang halaman lalu coba lagi." },
+      { status: 422 },
+    );
+  }
+
   try {
     const availability = await getAvailability(data.tanggal, data.paket, data.ruang);
     const slot = availability.slots.find((entry) => entry.waktu === data.waktu);
@@ -96,7 +110,24 @@ export async function POST(request: Request) {
     );
 
     return NextResponse.json({ ok: true, kode, total, dp, holdMinutes: BOOKING_CONFIG.holdMinutes });
-  } catch {
+  } catch (error) {
+    if (error instanceof DateBlockedError) {
+      return NextResponse.json(
+        { ok: false, message: "Tanggal tersebut sudah diblokir studio. Pilih tanggal lain." },
+        { status: 409 },
+      );
+    }
+    if (isSlotConflict(error)) {
+      const suggestions = await suggestFreeSlots(data.tanggal, data.paket, data.ruang, data.waktu);
+      return NextResponse.json(
+        {
+          ok: false,
+          conflict: { slots: suggestions },
+          message: "Slot tersebut baru saja diambil. Pilih jam lain.",
+        },
+        { status: 409 },
+      );
+    }
     return NextResponse.json(
       { ok: false, message: "Booking gagal disimpan. Coba lagi beberapa saat." },
       { status: 500 },

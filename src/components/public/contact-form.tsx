@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { contactSchema, type ContactResult } from "@/lib/validation";
 import { Check } from "./icons";
+import { Turnstile } from "./turnstile";
 
 const FIELD =
   "h-12 w-full rounded-[2px] border border-(--pub-border-strong) bg-white px-4 text-sm outline-none focus:border-(--pub-copper-700) focus:ring-3 focus:ring-(--pub-copper-700)/25 disabled:bg-(--pub-sand-100)";
@@ -13,6 +14,14 @@ export function ContactForm() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileAttempt, setTurnstileAttempt] = useState(0);
+
+  /** Tokens are single-use: remount the widget after any failed submit. */
+  function resetTurnstile() {
+    setTurnstileToken("");
+    setTurnstileAttempt((n) => n + 1);
+  }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -24,7 +33,7 @@ export function ContactForm() {
       subjek: String(data.subjek ?? ""),
       pesan: String(data.pesan ?? ""),
       honeypot: String(data.honeypot ?? ""),
-      turnstileToken: String(data.turnstileToken ?? ""),
+      turnstileToken,
     };
 
     // Client-side check first: same schema as the server, so messages match.
@@ -57,6 +66,7 @@ export function ContactForm() {
         setErrors(result.errors ?? {});
         setMessage(result.message ?? "Pesan belum terkirim. Coba lagi.");
         setStatus("idle");
+        resetTurnstile();
         return;
       }
       form.reset();
@@ -64,6 +74,7 @@ export function ContactForm() {
     } catch {
       setMessage("Gagal terhubung. Periksa koneksi lalu coba lagi.");
       setStatus("idle");
+      resetTurnstile();
     }
   }
 
@@ -110,6 +121,8 @@ export function ContactForm() {
         <label htmlFor="kontak-website">Website</label>
         <input id="kontak-website" name="honeypot" tabIndex={-1} autoComplete="off" />
       </div>
+
+      <Turnstile key={turnstileAttempt} onToken={setTurnstileToken} />
 
       {message ? (
         <p role="alert" className="text-sm text-(--pub-error)">

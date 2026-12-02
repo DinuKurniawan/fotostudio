@@ -17,6 +17,7 @@ export const metadata: Metadata = {
     title: "FAQ — Lenscraft Photography",
     description: "Jawaban soal pemesanan, DP, reschedule, waktu edit, refund, dan fasilitas.",
     url: "/faq",
+    images: [siteConfig.ogImage],
   },
 };
 

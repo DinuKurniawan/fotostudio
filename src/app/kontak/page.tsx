@@ -18,6 +18,7 @@ export const metadata: Metadata = {
     title: "Kontak & Lokasi — Lenscraft Photography",
     description: `Alamat, WhatsApp, email, dan jam operasional studio di ${siteConfig.address.locality}.`,
     url: "/kontak",
+    images: [siteConfig.ogImage],
   },
 };
 
