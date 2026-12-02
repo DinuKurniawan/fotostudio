@@ -31,15 +31,20 @@ export default async function PortfolioPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const photos = await getPublicPhotos();
-  const cover = photos[0];
+  /** One slide per category tab, in tab order. Prefer landscape covers so the
+   *  wide hero frame crops less of the subject than a portrait shot would. */
+  const heroImages = CATEGORIES.flatMap((category) => {
+    const inCategory = photos.filter((photo) => photo.kategori === category.slug);
+    const cover = inCategory.find((photo) => photo.width >= photo.height) ?? inCategory[0];
+    return cover ? [{ src: cover.src, alt: cover.alt }] : [];
+  });
 
   return (
     <>
       <SiteHeader active="/portofolio" />
       <main>
         <PageHero
-          image={cover?.src}
-          imageAlt={cover?.alt}
+          images={heroImages}
           eyebrow="Portofolio"
           title="Cerita yang kami abadikan"
           description="Telusuri kategori untuk melihat gaya, suasana, dan hasil akhir tiap sesi — lalu pesan gaya yang paling cocok untukmu."
