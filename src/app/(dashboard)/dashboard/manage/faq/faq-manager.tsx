@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveFaqContent, saveLegalDoc } from "@/lib/dashboard/actions";
 import { Badge, Card } from "@/components/dashboard/ui";
-import { toast } from "@/components/dashboard/overlay";
+import { Modal, toast } from "@/components/dashboard/overlay";
+import { IconPlus } from "@/components/dashboard/icons";
 import type { EditableLegalDoc, FaqContent } from "@/lib/content";
 import {
   AddButton,
@@ -14,6 +15,8 @@ import {
   errorText,
   inputClass,
   moveItem,
+  primaryButton,
+  secondaryButton,
   textareaClass,
 } from "@/components/dashboard/content-ui";
 
@@ -44,6 +47,19 @@ export function FaqManager({
   const router = useRouter();
   const [data, setData] = useState(faq);
   const [faqPending, startFaq] = useTransition();
+  const [quick, setQuick] = useState<{
+    groupId: string;
+    tanya: string;
+    jawab: string;
+    tampil: boolean;
+  } | null>(null);
+
+  const quickGroup = quick ? data.find((group) => group.id === quick.groupId) : undefined;
+  const quickValid =
+    quick !== null &&
+    quick.tanya.trim() !== "" &&
+    quick.jawab.trim() !== "" &&
+    (quickGroup?.items.length ?? 80) < 80;
 
   function patchFaq(update: (draft: FaqContent) => FaqContent) {
     setData((current) => update(structuredClone(current)));
@@ -63,21 +79,47 @@ export function FaqManager({
     });
   }
 
+  function addQuickQuestion() {
+    if (!quick || !quickValid) return;
+    const id = uid();
+    const { groupId, tanya, jawab, tampil } = quick;
+    patchFaq((draft) => {
+      draft.find((group) => group.id === groupId)?.items.push({ id, tanya: tanya.trim(), jawab: jawab.trim(), tampil });
+      return draft;
+    });
+    setQuick(null);
+    reveal(`faq-item-${id}`, 'input[placeholder="Pertanyaan"]');
+  }
+
   return (
     <div className="flex flex-col gap-5">
       <Card
         title="Pertanyaan"
         subtitle="Kelompok dan pertanyaan yang tampil di halaman FAQ serta halaman Kontak."
         action={
-          <AddButton
-            label="Tambah kelompok"
-            disabled={!canEdit || data.length >= 20}
-            onClick={() => {
-              const id = uid();
-              patchFaq((draft) => [...draft, { id, nama: "Kelompok baru", items: [] }]);
-              reveal(`faq-group-${id}`);
-            }}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <AddButton
+              label="Tambah kelompok"
+              disabled={!canEdit || data.length >= 20}
+              onClick={() => {
+                const id = uid();
+                patchFaq((draft) => [...draft, { id, nama: "Kelompok baru", items: [] }]);
+                reveal(`faq-group-${id}`);
+              }}
+            />
+            <button
+              type="button"
+              className={`${primaryButton} inline-flex items-center gap-2`}
+              disabled={!canEdit || data.length === 0}
+              title={data.length === 0 ? "Buat kelompok terlebih dahulu" : undefined}
+              onClick={() =>
+                setQuick({ groupId: data[0]?.id ?? "", tanya: "", jawab: "", tampil: true })
+              }
+            >
+              <IconPlus size={16} />
+              Tambah pertanyaan
+            </button>
+          </div>
         }
       >
         <ul className="flex flex-col gap-4">
@@ -172,26 +214,86 @@ export function FaqManager({
                   </li>
                 ))}
               </ul>
-
-              <div className="mt-3">
-                <AddButton
-                  label="Tambah pertanyaan"
-                  disabled={!canEdit || group.items.length >= 80}
-                  onClick={() => {
-                    const id = uid();
-                    patchFaq((draft) => {
-                      draft[groupIndex].items.push({ id, tanya: "", jawab: "", tampil: true });
-                      return draft;
-                    });
-                    reveal(`faq-item-${id}`, 'input[placeholder="Pertanyaan"]');
-                  }}
-                />
-              </div>
             </li>
           ))}
         </ul>
         {data.length === 0 ? <p className="text-[13px] text-(--dash-text-secondary)">Belum ada kelompok FAQ.</p> : null}
       </Card>
+
+      <Modal
+        open={quick !== null}
+        onClose={() => setQuick(null)}
+        title="Tambah pertanyaan"
+        footer={
+          <>
+            <button type="button" className={secondaryButton} onClick={() => setQuick(null)}>
+              Batal
+            </button>
+            <button type="submit" form="faq-quick-add" className={primaryButton} disabled={!quickValid}>
+              Tambahkan
+            </button>
+          </>
+        }
+      >
+        {quick ? (
+          <form
+            id="faq-quick-add"
+            className="flex flex-col gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              addQuickQuestion();
+            }}
+          >
+            <Field label="Kelompok" hint="Pilih kategori tempat pertanyaan ini akan disimpan.">
+              <select
+                className={inputClass}
+                value={quick.groupId}
+                onChange={(event) => setQuick({ ...quick, groupId: event.target.value })}
+              >
+                {data.map((group) => (
+                  <option key={group.id} value={group.id}>
+                    {group.nama}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {quickGroup && quickGroup.items.length >= 80 ? (
+              <p className="text-[13px] text-(--dash-danger-text)">
+                Kelompok ini sudah mencapai 80 pertanyaan. Pilih kelompok lain.
+              </p>
+            ) : null}
+            <Field label="Pertanyaan">
+              <input
+                className={inputClass}
+                value={quick.tanya}
+                maxLength={240}
+                required
+                autoFocus
+                placeholder="Contoh: Berapa lama proses edit foto?"
+                onChange={(event) => setQuick({ ...quick, tanya: event.target.value })}
+              />
+            </Field>
+            <Field label="Jawaban">
+              <textarea
+                className={textareaClass}
+                value={quick.jawab}
+                maxLength={2000}
+                required
+                placeholder="Jawaban yang tampil di situs publik."
+                onChange={(event) => setQuick({ ...quick, jawab: event.target.value })}
+              />
+            </Field>
+            <label className="flex items-center gap-2 text-[13px] text-(--dash-text-secondary)">
+              <input
+                type="checkbox"
+                checked={quick.tampil}
+                onChange={(event) => setQuick({ ...quick, tampil: event.target.checked })}
+              />
+              Tampilkan di situs publik
+            </label>
+          </form>
+        ) : null}
+      </Modal>
 
       <SaveBar pending={faqPending} canEdit={canEdit} onSave={saveFaq} />
 
@@ -205,9 +307,34 @@ function LegalManager({ initial, canEdit }: { initial: EditableLegalDoc; canEdit
   const router = useRouter();
   const [data, setData] = useState(initial);
   const [pending, start] = useTransition();
+  const [quick, setQuick] = useState<{ judul: string; paragraf: string; poin: string } | null>(null);
+  const quickValid = quick !== null && quick.judul.trim() !== "" && data.sections.length < 40;
+  const formId = `legal-quick-${data.slug}`;
 
   function patch(update: (draft: EditableLegalDoc) => EditableLegalDoc) {
     setData((current) => update(structuredClone(current)));
+  }
+
+  function addSection() {
+    if (!quick || !quickValid) return;
+    const id = uid();
+    const paragraf = quick.paragraf
+      .split(/\n{2,}/)
+      .map((part) => part.trim())
+      .filter(Boolean);
+    const poin = quick.poin
+      .split("\n")
+      .map((part) => part.trim())
+      .filter(Boolean);
+    patch((draft) => ({
+      ...draft,
+      sections: [
+        ...draft.sections,
+        { id, judul: quick.judul.trim(), paragraf, ...(poin.length > 0 ? { poin } : {}) },
+      ],
+    }));
+    setQuick(null);
+    reveal(`legal-${data.slug}-${id}`);
   }
 
   function save() {
@@ -228,7 +355,16 @@ function LegalManager({ initial, canEdit }: { initial: EditableLegalDoc; canEdit
     <Card
       title={data.judul}
       subtitle={`Dokumen hukum /${data.slug}. Tanggal "diperbarui" diisi otomatis saat disimpan.`}
-      action={<Badge tone="neutral">{data.sections.length} bagian</Badge>}
+      action={
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="neutral">{data.sections.length} bagian</Badge>
+          <AddButton
+            label="Tambah bagian"
+            disabled={!canEdit || data.sections.length >= 40}
+            onClick={() => setQuick({ judul: "", paragraf: "", poin: "" })}
+          />
+        </div>
+      }
     >
       <div className="grid gap-3 md:grid-cols-2">
         <Field label="Judul">
@@ -292,20 +428,66 @@ function LegalManager({ initial, canEdit }: { initial: EditableLegalDoc; canEdit
         ))}
       </ul>
 
-      <div className="mt-3">
-        <AddButton
-          label="Tambah bagian"
-          disabled={!canEdit}
-          onClick={() => {
-            const id = uid();
-            patch((draft) => ({
-              ...draft,
-              sections: [...draft.sections, { id, judul: "Bagian baru", paragraf: [""] }],
-            }));
-            reveal(`legal-${data.slug}-${id}`);
-          }}
-        />
-      </div>
+      <Modal
+        open={quick !== null}
+        onClose={() => setQuick(null)}
+        title={`Tambah bagian — ${data.judul}`}
+        footer={
+          <>
+            <button type="button" className={secondaryButton} onClick={() => setQuick(null)}>
+              Batal
+            </button>
+            <button type="submit" form={formId} className={primaryButton} disabled={!quickValid}>
+              Tambahkan
+            </button>
+          </>
+        }
+      >
+        {quick ? (
+          <>
+            <p className="mb-3 rounded-(--dash-radius-inner) bg-(--dash-surface-muted) px-3 py-2 text-[13px] text-(--dash-text-secondary)">
+              Bagian baru akan ditambahkan ke{" "}
+              <strong className="font-medium text-(--dash-ink)">{data.judul}</strong>.
+            </p>
+            <form
+              id={formId}
+              className="flex flex-col gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                addSection();
+              }}
+            >
+              <Field label="Judul bagian">
+                <input
+                  className={inputClass}
+                  value={quick.judul}
+                  maxLength={160}
+                  required
+                  autoFocus
+                  placeholder="Contoh: Pembayaran dan DP"
+                  onChange={(event) => setQuick({ ...quick, judul: event.target.value })}
+                />
+              </Field>
+              <Field label="Paragraf" hint="Pisahkan paragraf dengan satu baris kosong. Opsional.">
+                <textarea
+                  className={textareaClass}
+                  value={quick.paragraf}
+                  placeholder="Isi bagian dokumen."
+                  onChange={(event) => setQuick({ ...quick, paragraf: event.target.value })}
+                />
+              </Field>
+              <Field label="Poin" hint="Satu poin per baris. Opsional.">
+                <textarea
+                  className={`${textareaClass} min-h-20`}
+                  value={quick.poin}
+                  placeholder="Poin tambahan bila diperlukan."
+                  onChange={(event) => setQuick({ ...quick, poin: event.target.value })}
+                />
+              </Field>
+            </form>
+          </>
+        ) : null}
+      </Modal>
 
       <div className="mt-4">
         <SaveBar pending={pending} canEdit={canEdit} label={`Simpan ${data.judul}`} onSave={save} />
