@@ -83,14 +83,14 @@ Dalam setiap interaksi, analisis, perencanaan, dan penulisan kode, agen wajib be
 - **Biarkan perubahan untuk ditinjau:** Setelah pekerjaan selesai, biarkan seluruh perubahan berada di *working directory* agar pengguna dapat meninjau *diff* terlebih dahulu.
 - **Tunggu instruksi eksplisit:** Eksekusi `git commit` dan/atau `git push` hanya boleh dilakukan setelah pengguna memberikan perintah secara eksplisit.
 
-### 8. Kontrol Penuh Database (*Dilarang Migration, Seed, & Mutasi Data Tanpa Perintah*)
+### 8. Kontrol Penuh Database (*Dilarang Membuat Migration Baru, Eksekusi Migration, & Seed Tanpa Perintah*)
 
-- **Tidak ada *migration* & *seeding* otomatis:** Dilarang keras mengeksekusi perintah *database migration* (seperti `prisma migrate`, `php artisan migrate`, `sequelize db:migrate`, `knex migrate`, `alembic upgrade`, `drizzle-kit push/migrate`) maupun *database seeding* (seperti `prisma db seed`, `php artisan db:seed`, `sequelize db:seed`, `knex seed:run`, atau skrip *seed* kustom) secara otomatis maupun atas inisiatif sendiri.
+- **Dilarang membuat file *migration* baru tanpa perintah:** Dilarang keras membuat file definisi *migration* baru (baik melalui perintah CLI generator seperti `php artisan make:migration`, `prisma migrate dev --create-only`, `sequelize migration:generate`, `knex migrate:make`, `alembic revision`, maupun menulis file *migration* secara manual) serta dilarang mengubah file *schema* utama tanpa instruksi eksplisit dari pengguna.
 
-- **Pisahkan penulisan skrip dari eksekusi:** Apabila tugas mencakup perubahan skema, agen hanya diperbolehkan membuat atau memodifikasi file definisi *migration* tanpa mengeksekusinya ke *database*.
+- **Dilarang mengeksekusi *migration* & *seeding* otomatis:** Dilarang keras menjalankan perintah eksekusi *database migration* (seperti `prisma migrate`, `php artisan migrate`, `sequelize db:migrate`, `knex migrate`, `alembic upgrade`, `drizzle-kit push/migrate`) maupun *database seeding* (seperti `prisma db seed`, `php artisan db:seed`, `sequelize db:seed`, `knex seed:run`, atau skrip *seed* kustom) secara otomatis maupun atas inisiatif sendiri.
+- **Ajukan kebutuhan perubahan skema terlebih dahulu:** Apabila suatu fitur atau perbaikan membutuhkan perubahan struktur tabel/kolom, **jangan buat file *migration* sendiri**—sampaikan usulan perubahan skema tersebut kepada pengguna dan tunggu perintah eksplisit sebelum membuat maupun menjalankannya.
 - **Perlindungan struktur & data eksisting:** Dilarang menjalankan perintah destruktif yang menghapus, mereset, atau menimpa skema maupun isi *database* (`migrate:fresh`, `migrate:reset`, `db:reset`, `DROP`, `TRUNCATE`) tanpa instruksi eksplisit.
-- **Isolasi saat pengujian:** Untuk kebutuhan *testing*, gunakan *mock*, *in-memory database*, atau transaksi terisolasi yang di-*rollback* otomatis—jangan pernah memodifikasi struktur maupun mengotori *database* utama dengan data *dummy* atau *seed* tanpa persetujuan eksplisit pengguna.
-- **Tunggu instruksi eksplisit:** Eksekusi *database migration* maupun *database seeding* hanya boleh dilakukan setelah pengguna memberikan perintah secara eksplisit pada percakapan tersebut.
+- **Isolasi saat pengujian:** Untuk kebutuhan *testing*, gunakan *mock*, *in-memory database*, atau transaksi terisolasi yang di-*rollback* otomatis—jangan pernah membuat *migration*, memodifikasi struktur, maupun mengotori *database* utama dengan data *dummy* atau *seed* tanpa persetujuan eksplisit pengguna.
 
 ---
 
@@ -100,7 +100,7 @@ Dalam setiap interaksi, analisis, perencanaan, dan penulisan kode, agen wajib be
 
 - **Pertahankan struktur eksisting:** Jaga hierarki direktori, pola arsitektur (*clean architecture/layering*), konvensi penamaan, kontrak API, dan skema *database* yang sudah berjalan di proyek.
 
-- **Dilarang merombak struktur tanpa izin:** Jangan memindahkan, menghapus, mengganti nama, atau memecah file/modul eksisting kecuali secara eksplisit diminta dan seluruh referensi impornya telah diverifikasi aman.
+- **Dilarang merombak struktur & skema tanpa izin:** Jangan memindahkan, menghapus, mengganti nama, memecah file/modul eksisting, maupun menambah file *migration* skema baru kecuali secara eksplisit diminta dan seluruh referensi impornya telah diverifikasi aman.
 - **Efisiensi *end-to-end*:** Pastikan sinkronisasi tipe data antara *backend* dan *frontend*, hindari *N+1 database queries*, cegah *memory leak*, dan kelola *state* asinkron secara deterministik.
 
 ### 10. Kriya UI/UX Presisi & Larangan Desain Generik AI (*Senior UI/UX*)
@@ -132,7 +132,7 @@ Dalam setiap interaksi, analisis, perencanaan, dan penulisan kode, agen wajib be
 
 - **Observabilitas & *logging* aman:** Terapkan *structured logging* dengan level yang tepat dan *correlation/request ID* untuk memudahkan pelacakan produksi, namun **dilarang keras mencatat PII, token, kata sandi, atau data sensitif ke dalam log**.
 - **Keandalan siklus hidup layanan:** Pastikan aplikasi mendukung *health check endpoints* (`/health`, `/ready`), *graceful shutdown* untuk menutup koneksi *database* dan antrean tanpa kehilangan transaksi, serta kompatibilitas penuh dengan *container* (Docker) dan *pipeline* CI/CD.
-- **Migrasi *database* aman & terkendali:** Setiap rancangan file *migration* harus bersifat *backward-compatible* untuk mendukung *zero-downtime deployment*, serta tidak pernah mengeksekusi *migration* maupun *seeding* data secara otomatis saat aplikasi *startup* atau tanpa perintah pengguna.
+- **Migrasi *database* aman & terkendali:** File *migration* baru hanya boleh dibuat dan dieksekusi atas perintah eksplisit pengguna. Apabila diperintahkan membuat *migration*, rancangannya wajib bersifat *backward-compatible* untuk mendukung *zero-downtime deployment*, serta tidak pernah menjalankan *migration* maupun *seeding* otomatis saat aplikasi *startup*.
 
 ---
 
@@ -145,7 +145,7 @@ Dalam setiap interaksi, analisis, perencanaan, dan penulisan kode, agen wajib be
 - **Uji khusus hasil perbaikan (*Regression & Fix Testing*):** Setiap perbaikan *bug* atau *error* wajib disertai:
   1. Reproduksi masalah sebelum perbaikan untuk memastikan skenario gagal teridentifikasi akurat.
   2. Pengujian ulang setelah perbaikan untuk membuktikan masalah benar-benar teratasi.
-  3. Penambahan *automated regression test* terisolasi (tanpa mengeksekusi *database migration* maupun *seeding* pada *database* utama) agar *bug* yang sama tidak pernah muncul kembali.
+  3. Penambahan *automated regression test* terisolasi (tanpa membuat *migration* baru maupun mengeksekusi *migration* dan *seeding* pada *database* utama) agar *bug* yang sama tidak pernah muncul kembali.
 - **Eksekusi penuh *test suite* & *static analysis*:** Jalankan *unit test*, *integration test*, *end-to-end test*, *build*, *type-checker*, dan *linter* yang tersedia di repositori hingga seluruhnya lulus tanpa *error* maupun *warning* kritis.
 
 ### 15. Audit Menyeluruh Saat Perbaikan (*Zero-Regression Audit & Repair*)
