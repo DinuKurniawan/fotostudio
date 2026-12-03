@@ -19,6 +19,17 @@ import {
 
 const uid = () => crypto.randomUUID();
 
+/** New rows are appended below a long list; bring the fresh field into view so
+ *  the click visibly does something. */
+function reveal(id: string, selector = "input, textarea") {
+  requestAnimationFrame(() => {
+    const row = document.getElementById(id);
+    if (!row) return;
+    row.scrollIntoView({ block: "center" });
+    row.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+  });
+}
+
 export function FaqManager({
   faq,
   terms,
@@ -61,13 +72,21 @@ export function FaqManager({
           <AddButton
             label="Tambah kelompok"
             disabled={!canEdit || data.length >= 20}
-            onClick={() => patchFaq((draft) => [...draft, { id: uid(), nama: "Kelompok baru", items: [] }])}
+            onClick={() => {
+              const id = uid();
+              patchFaq((draft) => [...draft, { id, nama: "Kelompok baru", items: [] }]);
+              reveal(`faq-group-${id}`);
+            }}
           />
         }
       >
         <ul className="flex flex-col gap-4">
           {data.map((group, groupIndex) => (
-            <li key={group.id} className="rounded-(--dash-radius-inner) border border-(--dash-border) p-4">
+            <li
+              key={group.id}
+              id={`faq-group-${group.id}`}
+              className="rounded-(--dash-radius-inner) border border-(--dash-border) p-4"
+            >
               <div className="flex items-start gap-2">
                 <input
                   className={inputClass}
@@ -91,7 +110,7 @@ export function FaqManager({
 
               <ul className="mt-3 flex flex-col gap-3">
                 {group.items.map((item, itemIndex) => (
-                  <li key={item.id} className="rounded-(--dash-radius-sm) bg-(--dash-surface-muted) p-3">
+                  <li key={item.id} id={`faq-item-${item.id}`} className="rounded-(--dash-radius-sm) bg-(--dash-surface-muted) p-3">
                     <div className="flex items-start gap-2">
                       <div className="flex min-w-0 flex-1 flex-col gap-2">
                         <input
@@ -158,12 +177,14 @@ export function FaqManager({
                 <AddButton
                   label="Tambah pertanyaan"
                   disabled={!canEdit || group.items.length >= 80}
-                  onClick={() =>
+                  onClick={() => {
+                    const id = uid();
                     patchFaq((draft) => {
-                      draft[groupIndex].items.push({ id: uid(), tanya: "", jawab: "", tampil: true });
+                      draft[groupIndex].items.push({ id, tanya: "", jawab: "", tampil: true });
                       return draft;
-                    })
-                  }
+                    });
+                    reveal(`faq-item-${id}`, 'input[placeholder="Pertanyaan"]');
+                  }}
                 />
               </div>
             </li>
@@ -220,7 +241,7 @@ function LegalManager({ initial, canEdit }: { initial: EditableLegalDoc; canEdit
 
       <ul className="mt-4 flex flex-col gap-3">
         {data.sections.map((section, index) => (
-          <li key={section.id} className="rounded-(--dash-radius-inner) border border-(--dash-border) p-4">
+          <li key={section.id} id={`legal-${data.slug}-${section.id}`} className="rounded-(--dash-radius-inner) border border-(--dash-border) p-4">
             <div className="flex items-start gap-2">
               <input
                 className={inputClass}
@@ -275,7 +296,14 @@ function LegalManager({ initial, canEdit }: { initial: EditableLegalDoc; canEdit
         <AddButton
           label="Tambah bagian"
           disabled={!canEdit}
-          onClick={() => patch((draft) => ({ ...draft, sections: [...draft.sections, { id: uid(), judul: "Bagian baru", paragraf: [""] }] }))}
+          onClick={() => {
+            const id = uid();
+            patch((draft) => ({
+              ...draft,
+              sections: [...draft.sections, { id, judul: "Bagian baru", paragraf: [""] }],
+            }));
+            reveal(`legal-${data.slug}-${id}`);
+          }}
         />
       </div>
 
