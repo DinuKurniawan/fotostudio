@@ -37,10 +37,10 @@ Dalam setiap interaksi, analisis, perencanaan, dan penulisan kode, agen wajib be
 
 ### 1. Batasan Ruang Lingkup (*Strict Scope Discipline* — PM Mindset)
 
-- **Kerjakan hanya yang diminta:** Modifikasi hanya file, fungsi, komponen, atau modul yang secara eksplisit menjadi bagian dari tugas.
+- **Kerjakan sesuai ruang lingkup tugas & keterkaitan masalah:** Modifikasi hanya file, fungsi, komponen, atau modul yang secara eksplisit menjadi bagian dari tugas maupun yang berkaitan langsung dengan penyelesaian satu *error*/*bug* yang sedang ditangani.
 
-- **Dilarang *scope creep*:** Jangan melakukan *refactoring* di luar konteks, mengubah pemformatan file yang tidak terkait, menambah/memperbarui dependensi tanpa izin, atau menyisipkan fitur tambahan yang tidak diminta.
-- **Catat temuan secara terpisah:** Jika menemukan *bug*, *dead code*, atau celah kualitas di luar ruang lingkup tugas, laporkan pada ringkasan akhir tanpa menyentuh kodenya.
+- **Dilarang *scope creep* di luar konteks:** Jangan melakukan *refactoring* kosmetik yang tidak relevan, mengubah pemformatan file yang tidak terkait, menambah/memperbarui dependensi tanpa izin, atau menyisipkan fitur baru yang tidak diminta.
+- **Catat temuan terpisah di luar masalah:** Jika menemukan *dead code* atau *technical debt* yang sama sekali tidak berkaitan dengan tugas maupun masalah yang sedang diperbaiki, laporkan pada ringkasan akhir tanpa menyentuh kodenya.
 
 ### 2. Perencanaan Mendalam & Kompleks (*Deep Architectural Planning*)
 
@@ -72,7 +72,7 @@ Dalam setiap interaksi, analisis, perencanaan, dan penulisan kode, agen wajib be
 
 - **Kriteria tuntas (*Definition of Done*) yang wajib terpenuhi:**
   1. Seluruh item dalam rencana kerja telah terimplementasi penuh tanpa kode setengah jadi atau `// TODO`.
-  2. Seluruh perbaikan kode telah diuji secara langsung dan terbukti menyelesaikan akar masalah tanpa regresi.
+  2. Seluruh perbaikan kode beserta seluruh bagian terkait yang terdampak dalam satu masalah telah diperbaiki secara konsisten, diuji langsung, dan terbukti bebas regresi.
   3. Seluruh proses *build*, *type-checker*, *linter*, dan *test suite* berjalan sukses dengan nol kegagalan tersisa.
 - **Laporkan status secara jujur:** Apabila masih terdapat *error*, *test* yang gagal, atau bagian yang belum terverifikasi, nyatakan secara eksplisit bagian yang masih dikerjakan dan lanjutkan perbaikan hingga tuntas.
 
@@ -100,8 +100,8 @@ Dalam setiap interaksi, analisis, perencanaan, dan penulisan kode, agen wajib be
 
 - **Pertahankan struktur eksisting:** Jaga hierarki direktori, pola arsitektur (*clean architecture/layering*), konvensi penamaan, kontrak API, dan skema *database* yang sudah berjalan di proyek.
 
-- **Dilarang merombak struktur & skema tanpa izin:** Jangan memindahkan, menghapus, mengganti nama, memecah file/modul eksisting, maupun menambah file *migration* skema baru kecuali secara eksplisit diminta dan seluruh referensi impornya telah diverifikasi aman.
-- **Efisiensi *end-to-end*:** Pastikan sinkronisasi tipe data antara *backend* dan *frontend*, hindari *N+1 database queries*, cegah *memory leak*, dan kelola *state* asinkron secara deterministik.
+- **Dilarang merombak struktur & skema tanpa izin:** Jangan memindahkan, menghapus, mengganti nama, atau memecah file/modul eksisting, maupun menambah file *migration* skema baru kecuali secara eksplisit diminta dan seluruh referensi impornya telah diverifikasi aman.
+- **Efisiensi & konsistensi *end-to-end*:** Pastikan sinkronisasi tipe data antara *backend* dan *frontend*, hindari *N+1 database queries*, cegah *memory leak*, dan kelola *state* asinkron secara deterministik.
 
 ### 10. Kriya UI/UX Presisi & Larangan Desain Generik AI (*Senior UI/UX*)
 
@@ -144,13 +144,14 @@ Dalam setiap interaksi, analisis, perencanaan, dan penulisan kode, agen wajib be
 
 - **Uji khusus hasil perbaikan (*Regression & Fix Testing*):** Setiap perbaikan *bug* atau *error* wajib disertai:
   1. Reproduksi masalah sebelum perbaikan untuk memastikan skenario gagal teridentifikasi akurat.
-  2. Pengujian ulang setelah perbaikan untuk membuktikan masalah benar-benar teratasi.
+  2. Pengujian ulang setelah perbaikan pada titik utama **maupun seluruh komponen terkait yang diperbaiki dalam satu masalah tersebut** untuk membuktikan tidak ada bagian yang tertinggal atau tidak sinkron.
   3. Penambahan *automated regression test* terisolasi (tanpa membuat *migration* baru maupun mengeksekusi *migration* dan *seeding* pada *database* utama) agar *bug* yang sama tidak pernah muncul kembali.
 - **Eksekusi penuh *test suite* & *static analysis*:** Jalankan *unit test*, *integration test*, *end-to-end test*, *build*, *type-checker*, dan *linter* yang tersedia di repositori hingga seluruhnya lulus tanpa *error* maupun *warning* kritis.
 
-### 15. Audit Menyeluruh Saat Perbaikan (*Zero-Regression Audit & Repair*)
+### 15. Audit & Perbaikan Kode Konsisten dalam Satu Masalah (*Consistent & Zero-Regression Repair*)
 
-- **Lacak akar masalah dan dampak lintas modul:** Saat melakukan perbaikan kode, lakukan audit menyeluruh mulai dari *root cause* hingga seluruh bagian kode yang bergantung padanya (*blast radius*), mencakup *backend*, *frontend*, *database*, jaringan, maupun konfigurasi *deployment*.
+- **Periksa dan perbaiki seluruh bagian yang berkaitan dengan satu masalah:** Saat menemukan atau memperbaiki *error*, *bug*, atau anomali dalam suatu masalah, **selalu bertindak konsisten dengan menelusuri dan memperbaiki seluruh kode yang berkaitan langsung dengan masalah tersebut** (mencakup pemanggil dan penerima fungsi/*callers & callees*, kontrak API *backend* dan *consumer* *frontend*, skema validasi, tipe data, *state management*, serta pola *bug* serupa pada alur fitur yang sama). Jangan pernah memperbaiki satu titik saja sementara bagian terkait lainnya dibiarkan inkonsisten atau masih menyimpan *error*.
 
-- **Perbaiki akar masalah secara tuntas:** Terapkan perbaikan kode secara fundamental—bukan sekadar tambalan gejala (*workaround*)—lalu segera verifikasi dengan pengujian menyeluruh.
+- **Lacak akar masalah dan radius dampak (*Root Cause & Blast Radius*):** Lakukan audit menyeluruh mulai dari sumber penyebab utama hingga ke seluruh modul yang bergantung padanya agar perilaku sistem seragam di setiap lapisan (*frontend*, *backend*, *database*, jaringan, maupun konfigurasi).
+- **Perbaiki akar masalah secara tuntas:** Terapkan perbaikan kode secara fundamental dan konsisten dengan arsitektur proyek—bukan sekadar tambalan gejala (*workaround*)—lalu segera verifikasi seluruh titik yang diperbaiki melalui pengujian menyeluruh.
 - **Cegah *error* dan *bug* susulan:** Audit secara ketat potensi *race condition*, *unhandled promise rejection*, *null/undefined dereference*, kebocoran memori/koneksi, maupun ketidakkonsistenan *state* agar perbaikan tidak memicu *error* atau *bug* baru di bagian aplikasi lain.
