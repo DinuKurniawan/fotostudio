@@ -38,6 +38,7 @@ export default async function TestimonialsManagePage() {
                   <div className="mt-4">
                     <ModerationButtons
                       id={review.id}
+                      nama={review.nama}
                       status={review.status}
                       tampilDiHome={review.tampilDiHome}
                     />

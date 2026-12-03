@@ -297,6 +297,19 @@ export async function moderateTestimonial(formData: FormData) {
   throw new Error("Tidak punya akses");
 }
 
+export async function deleteTestimonial(formData: FormData) {
+  const user = await requireUser();
+  if (user.role !== "EDITOR" && user.role !== "OWNER") throw new Error("Tidak punya akses");
+  const id = String(formData.get("id") ?? "");
+  const row = await prisma.testimonial.findUnique({ where: { id }, select: { id: true } });
+  if (!row) return;
+
+  await prisma.testimonial.delete({ where: { id: row.id } });
+  await log("Hapus testimoni", "Testimonial", row.id);
+  updateTag("public-content");
+  revalidatePath("/dashboard/manage/testimoni");
+}
+
 export async function toggleHomepageReview(formData: FormData) {
   const user = await requireUser();
   if (user.role !== "EDITOR" && user.role !== "OWNER") throw new Error("Tidak punya akses");
