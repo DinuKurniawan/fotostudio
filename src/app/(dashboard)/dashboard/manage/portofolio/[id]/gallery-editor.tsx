@@ -176,7 +176,7 @@ export function GalleryEditor({
             <EmptyState
               icon={<IconImage size={32} />}
               title="Galeri masih kosong"
-              description="Unggah foto dari perangkat atau tempel path file di repo. Sampul galeri dipakai sebagai gambar tab kategori."
+              description="Unggah foto dari perangkat. Sampul galeri dipakai sebagai gambar tab kategori."
               action={
                 canEdit ? (
                   <button
@@ -427,26 +427,12 @@ export function GalleryEditor({
                   <input
                     type="file"
                     accept={UPLOAD_ACCEPT}
+                    required
                     onChange={(event) => setUploadFile(event.target.files?.[0] ?? null)}
                     className="block w-full text-[13px] text-(--dash-text-secondary) file:mr-3 file:h-9 file:rounded-(--dash-radius-pill) file:border-0 file:bg-(--dash-surface-muted) file:px-3 file:text-[13px] file:font-medium file:text-(--dash-ink)"
                   />
                   <span className={hintClass}>
                     JPEG, PNG, WebP, atau AVIF. Maksimal 15 MB. Dimensi dan URL diisi otomatis.
-                  </span>
-                </label>
-                <label className="flex flex-col gap-1.5">
-                  <span className={labelClass}>Path atau URL gambar</span>
-                  <input
-                    name="src"
-                    required={!uploadFile}
-                    maxLength={500}
-                    placeholder="/images/portofolio/wedding/foto.webp"
-                    className={inputClass}
-                  />
-                  <span className={hintClass}>
-                    {uploadFile
-                      ? `File dipilih: ${uploadFile.name}. Kolom path diabaikan.`
-                      : "Atau tempel path file di repo (diawali /) atau URL storage studio."}
                   </span>
                 </label>
               </>
@@ -472,32 +458,6 @@ export function GalleryEditor({
                 className={inputClass}
               />
             </label>
-            {photoForm.photo || uploadFile ? null : (
-              <div className="grid grid-cols-2 gap-4">
-                <label className="flex flex-col gap-1.5">
-                  <span className={labelClass}>Lebar (px)</span>
-                  <input
-                    name="width"
-                    type="number"
-                    min={1}
-                    max={20000}
-                    defaultValue={1600}
-                    className={inputClass}
-                  />
-                </label>
-                <label className="flex flex-col gap-1.5">
-                  <span className={labelClass}>Tinggi (px)</span>
-                  <input
-                    name="height"
-                    type="number"
-                    min={1}
-                    max={20000}
-                    defaultValue={2000}
-                    className={inputClass}
-                  />
-                </label>
-              </div>
-            )}
             <div className="mt-2 flex justify-end gap-3">
               <button
                 type="button"

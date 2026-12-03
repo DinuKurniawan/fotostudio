@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getGallery, requireScope } from "@/lib/dashboard/queries";
 import { CONTENT_STATUS, categoryMeta } from "@/lib/dashboard/format";
 import { Badge, PageHeader } from "@/components/dashboard/ui";
+import { IconChevronLeft } from "@/components/dashboard/icons";
 import { GalleryEditor } from "./gallery-editor";
 
 export const instant = false;
@@ -28,6 +29,13 @@ export default async function GalleryEditorPage({ params }: { params: Promise<{ 
         }
         actions={
           <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/dashboard/manage/portofolio"
+              className="inline-flex h-11 items-center gap-1.5 rounded-(--dash-radius-pill) border border-(--dash-border) px-4 text-[14px] font-medium text-(--dash-ink)"
+            >
+              <IconChevronLeft size={16} />
+              Kembali
+            </Link>
             <Badge tone={status.tone}>{status.label}</Badge>
             <Link
               href={`/portofolio/${gallery.kategori}`}

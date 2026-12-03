@@ -619,6 +619,9 @@ function photoSize(raw: FormDataEntryValue | null, fallback: number): number {
 
 export async function addPhoto(formData: FormData) {
   await requireContentEditor();
+  if (String(formData.get("src") ?? "").trim() === "") {
+    throw new Error("Unggah file foto terlebih dahulu.");
+  }
   const parsed = photoSchema.safeParse({
     galleryId: String(formData.get("galleryId") ?? ""),
     src: String(formData.get("src") ?? ""),

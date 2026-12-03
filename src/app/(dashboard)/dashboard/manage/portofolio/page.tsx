@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requireScope, listCategories, listGalleries } from "@/lib/dashboard/queries";
 import { CONTENT_STATUS, categoryMeta } from "@/lib/dashboard/format";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/dashboard/ui";
-import { IconImage } from "@/components/dashboard/icons";
+import { IconChevronLeft, IconImage } from "@/components/dashboard/icons";
 import { CategoryManager } from "./category-manager";
 import { NewGalleryButton } from "./gallery-create";
 
@@ -23,7 +23,18 @@ export default async function PortfolioManagePage() {
       <PageHeader
         title="Portofolio"
         description="Kategori, galeri, dan foto yang tampil di situs publik."
-        actions={<NewGalleryButton canEdit={canEdit} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/dashboard/manage"
+              className="inline-flex h-11 items-center gap-1.5 rounded-(--dash-radius-pill) border border-(--dash-border) px-4 text-[14px] font-medium text-(--dash-ink)"
+            >
+              <IconChevronLeft size={16} />
+              Kembali
+            </Link>
+            <NewGalleryButton canEdit={canEdit} />
+          </div>
+        }
       />
       <CategoryManager
         categories={categories.map((category) => ({

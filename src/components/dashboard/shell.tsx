@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -87,7 +87,30 @@ export function DashboardShell({
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(false);
   const [bell, setBell] = useState(false);
+  const bellRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const alertCount = alerts.messages + alerts.bookings + alerts.payments;
+
+  useEffect(() => {
+    if (!bell && !menu) return;
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node;
+      if (bell && !bellRef.current?.contains(target)) setBell(false);
+      if (menu && !menuRef.current?.contains(target)) setMenu(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setBell(false);
+        setMenu(false);
+      }
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [bell, menu]);
 
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
@@ -140,7 +163,7 @@ export function DashboardShell({
 
           <div className="ml-auto flex h-14 shrink-0 items-center gap-1 rounded-(--dash-radius-pill) bg-(--dash-surface-muted) px-1.5">
             {allowed.includes("inbox") ? (
-              <div className="relative">
+              <div className="relative" ref={bellRef}>
                 <button
                   type="button"
                   onClick={() => setBell((open) => !open)}
@@ -206,7 +229,7 @@ export function DashboardShell({
             </button>
           </div>
 
-          <div className="relative hidden shrink-0 lg:block">
+          <div className="relative hidden shrink-0 lg:block" ref={menuRef}>
             <button
               type="button"
               onClick={() => setMenu((open) => !open)}
