@@ -14,8 +14,7 @@ import {
   nextKode,
   slotLockKey,
 } from "@/lib/booking-store";
-import { ROOMS, occupiedStarts, packageDuration } from "@/lib/booking";
-import { PACKAGES } from "@/lib/packages";
+import { BOOKING_CONFIG, ROOMS, occupiedStarts } from "@/lib/booking";
 import { notifyStudio } from "@/lib/notify";
 import { jakartaToday } from "./format";
 import type { BookingStatus, PaymentMethod } from "@/generated/prisma/enums";
@@ -148,8 +147,12 @@ export async function createManualBooking(formData: FormData) {
   const tanggal = dateOnly(tanggalRaw);
 
   const dp = Math.round(total * 0.3);
-  const paketId = PACKAGES.find((pkg) => pkg.nama === paketNama)?.id ?? "manual";
-  const wanted = occupiedStarts(waktu, packageDuration(paketId, paketNama));
+  const catalog = await prisma.package.findFirst({
+    where: { nama: paketNama },
+    select: { id: true, durasiMenit: true },
+  });
+  const paketId = catalog?.id ?? "manual";
+  const wanted = occupiedStarts(waktu, catalog?.durasiMenit ?? BOOKING_CONFIG.slotStepMinutes);
   const slotTaken = new Error(`Slot ${waktu} di ${ruang} sudah terisi.`);
 
   let booking: { id: string; kode: string } | null = null;
@@ -745,4 +748,256 @@ export async function setPhotoCover(formData: FormData) {
   await prisma.gallery.update({ where: { id: photo.galleryId }, data: { sampul: photo.src } });
   await log("Pilih sampul galeri", "Gallery", photo.galleryId);
   revalidatePortfolio(photo.gallery.kategori);
+}
+
+/* ------------------------------------------------------------------ */
+/* Price catalog: packages and add-ons                                 */
+/* ------------------------------------------------------------------ */
+
+function revalidateCatalog(kategori?: string) {
+  updateTag("public-content");
+  revalidatePath("/");
+  revalidatePath("/layanan");
+  revalidatePath("/dashboard/manage/layanan");
+  revalidatePath("/dashboard/bookings/baru");
+  if (kategori) revalidatePath(`/portofolio/${kategori}`);
+}
+
+const catalogNumber = (min: number, max: number, label: string) =>
+  z.coerce
+    .number({ error: `${label} harus angka` })
+    .int(`${label} harus bilangan bulat`)
+    .min(min, `${label} minimal ${min}`)
+    .max(max, `${label} maksimal ${max}`);
+
+const optionalNumber = (min: number, max: number, label: string) =>
+  z.preprocess(
+    (value) => (value === "" || value === null || value === undefined ? null : value),
+    z.coerce
+      .number({ error: `${label} harus angka` })
+      .int(`${label} harus bilangan bulat`)
+      .min(min, `${label} minimal ${min}`)
+      .max(max, `${label} maksimal ${max}`)
+      .nullable(),
+  );
+
+const packageFormSchema = z.object({
+  kategori: z.string().refine((value) => (CATEGORY_SLUGS as readonly string[]).includes(value), {
+    message: "Kategori tidak valid",
+  }),
+  nama: z.string().trim().min(2, "Nama paket minimal 2 karakter").max(80, "Nama paket maksimal 80 karakter"),
+  harga: catalogNumber(0, 2_000_000_000, "Harga"),
+  hargaCoret: optionalNumber(1, 2_000_000_000, "Harga coret"),
+  promoBerakhir: z.string().trim().max(10),
+  durasiMenit: catalogNumber(15, 1440, "Durasi"),
+  fotoEdit: catalogNumber(0, 2000, "File edit"),
+  kostum: catalogNumber(0, 50, "Kostum"),
+  maxOrang: catalogNumber(1, 100, "Maksimal orang"),
+  populer: z.boolean(),
+  tampil: z.boolean(),
+  cetak: z
+    .array(
+      z.object({
+        ukuran: z.string().trim().min(1, "Ukuran cetak wajib diisi").max(40),
+        jumlah: catalogNumber(1, 1000, "Jumlah cetak"),
+      }),
+    )
+    .max(12, "Maksimal 12 baris cetak"),
+  fasilitas: z
+    .array(
+      z.object({
+        label: z.string().trim().min(1, "Label fasilitas wajib diisi").max(60),
+        ada: z.boolean(),
+      }),
+    )
+    .max(24, "Maksimal 24 fasilitas"),
+});
+
+const addOnFormSchema = z.object({
+  nama: z.string().trim().min(2, "Nama add-on minimal 2 karakter").max(80, "Nama add-on maksimal 80 karakter"),
+  harga: catalogNumber(0, 2_000_000_000, "Harga"),
+  keterangan: z.string().trim().min(3, "Keterangan minimal 3 karakter").max(200, "Keterangan maksimal 200 karakter"),
+});
+
+function parseJsonArray(formData: FormData, key: string): unknown {
+  const raw = String(formData.get(key) ?? "[]");
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new Error(`Format ${key} tidak valid`);
+  }
+}
+
+function parsePackageForm(formData: FormData) {
+  const parsed = packageFormSchema.safeParse({
+    kategori: String(formData.get("kategori") ?? ""),
+    nama: String(formData.get("nama") ?? ""),
+    harga: String(formData.get("harga") ?? ""),
+    hargaCoret: String(formData.get("hargaCoret") ?? ""),
+    promoBerakhir: String(formData.get("promoBerakhir") ?? ""),
+    durasiMenit: String(formData.get("durasiMenit") ?? ""),
+    fotoEdit: String(formData.get("fotoEdit") ?? ""),
+    kostum: String(formData.get("kostum") ?? ""),
+    maxOrang: String(formData.get("maxOrang") ?? ""),
+    populer: formData.get("populer") === "on",
+    tampil: formData.get("tampil") === "on",
+    cetak: parseJsonArray(formData, "cetak"),
+    fasilitas: parseJsonArray(formData, "fasilitas"),
+  });
+  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Data paket tidak valid");
+  const data = parsed.data;
+  if (data.hargaCoret !== null && data.hargaCoret <= data.harga) {
+    throw new Error("Harga coret harus lebih besar dari harga.");
+  }
+
+  let promoBerakhir: Date | null = null;
+  if (data.promoBerakhir) {
+    promoBerakhir = new Date(`${data.promoBerakhir}T23:59:59+07:00`);
+    if (Number.isNaN(promoBerakhir.getTime())) throw new Error("Tanggal promo tidak valid.");
+  }
+
+  return { ...data, promoBerakhir };
+}
+
+async function uniqueCatalogId(
+  model: "package" | "addOn",
+  base: string,
+): Promise<string> {
+  const seed = base.slice(0, 70) || "paket";
+  for (let suffix = 1; suffix <= 50; suffix += 1) {
+    const id = suffix === 1 ? seed : `${seed}-${suffix}`;
+    const existing =
+      model === "package"
+        ? await prisma.package.findUnique({ where: { id }, select: { id: true } })
+        : await prisma.addOn.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) return id;
+  }
+  throw new Error("Nama terlalu mirip paket lain. Ubah sedikit.");
+}
+
+function packageChildren(data: ReturnType<typeof parsePackageForm>) {
+  return {
+    cetak: {
+      create: data.cetak.map((item, index) => ({ ...item, urutan: index })),
+    },
+    fasilitas: {
+      create: data.fasilitas.map((item, index) => ({ ...item, urutan: index })),
+    },
+  };
+}
+
+export async function createPackage(formData: FormData) {
+  await requireContentEditor();
+  const data = parsePackageForm(formData);
+  const id = await uniqueCatalogId("package", `${data.kategori}-${slugify(data.nama)}`);
+  const last = await prisma.package.findFirst({ orderBy: { urutan: "desc" }, select: { urutan: true } });
+
+  await prisma.package.create({
+    data: {
+      id,
+      kategori: data.kategori,
+      nama: data.nama,
+      harga: data.harga,
+      hargaCoret: data.hargaCoret,
+      promoBerakhir: data.promoBerakhir,
+      durasiMenit: data.durasiMenit,
+      fotoEdit: data.fotoEdit,
+      kostum: data.kostum,
+      maxOrang: data.maxOrang,
+      populer: data.populer,
+      tampil: data.tampil,
+      urutan: (last?.urutan ?? -1) + 1,
+      ...packageChildren(data),
+    },
+  });
+  await log("Tambah paket", "Package", id);
+  revalidateCatalog(data.kategori);
+}
+
+export async function updatePackage(formData: FormData) {
+  await requireContentEditor();
+  const data = parsePackageForm(formData);
+  const id = String(formData.get("id") ?? "");
+  const current = await prisma.package.findUnique({ where: { id }, select: { id: true, kategori: true } });
+  if (!current) throw new Error("Paket tidak ditemukan");
+
+  await prisma.package.update({
+    where: { id: current.id },
+    data: {
+      kategori: data.kategori,
+      nama: data.nama,
+      harga: data.harga,
+      hargaCoret: data.hargaCoret,
+      promoBerakhir: data.promoBerakhir,
+      durasiMenit: data.durasiMenit,
+      fotoEdit: data.fotoEdit,
+      kostum: data.kostum,
+      maxOrang: data.maxOrang,
+      populer: data.populer,
+      tampil: data.tampil,
+      cetak: { deleteMany: {}, create: data.cetak.map((item, index) => ({ ...item, urutan: index })) },
+      fasilitas: {
+        deleteMany: {},
+        create: data.fasilitas.map((item, index) => ({ ...item, urutan: index })),
+      },
+    },
+  });
+  await log("Perbarui paket", "Package", current.id);
+  revalidateCatalog(current.kategori);
+  if (current.kategori !== data.kategori) revalidateCatalog(data.kategori);
+}
+
+export async function deletePackage(formData: FormData) {
+  await requireContentEditor();
+  const id = String(formData.get("id") ?? "");
+  const row = await prisma.package.findUnique({ where: { id }, select: { id: true, kategori: true } });
+  if (!row) return;
+
+  await prisma.package.delete({ where: { id: row.id } });
+  await log("Hapus paket", "Package", row.id);
+  revalidateCatalog(row.kategori);
+}
+
+export async function createAddOn(formData: FormData) {
+  await requireContentEditor();
+  const parsed = addOnFormSchema.safeParse({
+    nama: String(formData.get("nama") ?? ""),
+    harga: String(formData.get("harga") ?? ""),
+    keterangan: String(formData.get("keterangan") ?? ""),
+  });
+  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Data add-on tidak valid");
+
+  const id = await uniqueCatalogId("addOn", `addon-${slugify(parsed.data.nama)}`);
+  const last = await prisma.addOn.findFirst({ orderBy: { urutan: "desc" }, select: { urutan: true } });
+  await prisma.addOn.create({ data: { id, ...parsed.data, urutan: (last?.urutan ?? -1) + 1 } });
+  await log("Tambah add-on", "AddOn", id);
+  revalidateCatalog();
+}
+
+export async function updateAddOn(formData: FormData) {
+  await requireContentEditor();
+  const parsed = addOnFormSchema.safeParse({
+    nama: String(formData.get("nama") ?? ""),
+    harga: String(formData.get("harga") ?? ""),
+    keterangan: String(formData.get("keterangan") ?? ""),
+  });
+  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Data add-on tidak valid");
+  const id = String(formData.get("id") ?? "");
+  const current = await prisma.addOn.findUnique({ where: { id }, select: { id: true } });
+  if (!current) throw new Error("Add-on tidak ditemukan");
+
+  await prisma.addOn.update({ where: { id: current.id }, data: parsed.data });
+  await log("Perbarui add-on", "AddOn", current.id);
+  revalidateCatalog();
+}
+
+export async function deleteAddOn(formData: FormData) {
+  await requireContentEditor();
+  const id = String(formData.get("id") ?? "");
+  const row = await prisma.addOn.findUnique({ where: { id }, select: { id: true } });
+  if (!row) return;
+
+  await prisma.addOn.delete({ where: { id: row.id } });
+  await log("Hapus add-on", "AddOn", row.id);
+  revalidateCatalog();
 }

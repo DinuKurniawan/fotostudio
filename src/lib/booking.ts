@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { PACKAGES, packageById, type Package } from "@/lib/packages";
 import { normaliseWa, waSchema } from "@/lib/validation";
 
 /** Business configuration — keep these in one place so pricing and policy
@@ -68,6 +67,8 @@ export type SlotStatus = "TERSEDIA" | "PENUH" | "DITAHAN" | "DITUTUP";
 
 export type Slot = { waktu: string; status: SlotStatus; reason?: string };
 
+export type SlotPackage = { id: string; durasiMenit: number };
+
 export type Availability = {
   tanggal: string;
   paket: string;
@@ -112,7 +113,7 @@ function isPast(tanggal: string, waktu: string, today: string, now = new Date())
 
 export function computeAvailability(
   tanggal: string,
-  paketId: string,
+  pkg: SlotPackage,
   ruang: string,
   now = new Date(),
   /** Start times ("HH:MM") already taken by a booking. */
@@ -120,8 +121,6 @@ export function computeAvailability(
   /** Date blocked by the studio from the dashboard (`blocked_dates`). */
   blocked = false,
 ): Availability {
-  const pkg = packageById(paketId);
-  if (!pkg) throw new HttpError(404, "Paket tidak ditemukan.");
   if (!isRoomId(ruang)) throw new HttpError(404, "Ruang tidak ditemukan.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) throw new HttpError(400, "Format tanggal harus YYYY-MM-DD.");
 
@@ -165,16 +164,6 @@ export function computeAvailability(
   };
 }
 
-/** Manual bookings may store a paketId the catalog no longer knows; the name
- *  snapshot is the fallback, then a single slot for anything unrecognised. */
-export function packageDuration(paketId: string, paketNama: string): number {
-  return (
-    packageById(paketId)?.durasiMenit ??
-    PACKAGES.find((pkg) => pkg.nama === paketNama)?.durasiMenit ??
-    BOOKING_CONFIG.slotStepMinutes
-  );
-}
-
 /** Start times a session occupies — a 2-hour session starting at 09:00 also
  *  rules out 09:30 and 10:00, not just its own start. */
 export function occupiedStarts(waktu: string, durasiMenit: number): string[] {
@@ -188,14 +177,14 @@ export function occupiedStarts(waktu: string, durasiMenit: number): string[] {
 /** Up to three free slots closest to the requested one, for the conflict message. */
 export function suggestSlots(
   tanggal: string,
-  paketId: string,
+  pkg: SlotPackage,
   ruang: string,
   waktu: string,
   now = new Date(),
   busy: ReadonlySet<string> = new Set(),
 ): string[] {
   const requested = toMinutes(waktu);
-  return computeAvailability(tanggal, paketId, ruang, now, busy)
+  return computeAvailability(tanggal, pkg, ruang, now, busy)
     .slots.filter((slot) => slot.status === "TERSEDIA")
     .sort(
       (a, b) => Math.abs(toMinutes(a.waktu) - requested) - Math.abs(toMinutes(b.waktu) - requested),
@@ -231,7 +220,7 @@ export const bookingFormSchema = requestSchema.extend({
 
 export type BookingFormInput = z.infer<typeof bookingFormSchema>;
 
-export function priceOf(pkg: Package, addonTotal: number) {
+export function priceOf(pkg: { harga: number }, addonTotal: number) {
   const total = pkg.harga + addonTotal;
   const dp = Math.round((total * BOOKING_CONFIG.dpPercent) / 100);
   return { total, dp, sisa: total - dp };

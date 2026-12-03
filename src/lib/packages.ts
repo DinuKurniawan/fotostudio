@@ -1,7 +1,8 @@
-import packagesData from "@/data/packages.json";
-import addonsData from "@/data/addons.json";
 import { categoryOf, type CategorySlug } from "@/lib/categories";
 
+/** Catalog shapes are safe on client and server; DB access lives in
+ *  packages-store.ts (server-only) so the dashboard and API can keep prices
+ *  fresh while public pages use the cached public queries. */
 export type PrintItem = { ukuran: string; jumlah: number };
 export type Facility = { label: string; ada: boolean };
 
@@ -23,19 +24,11 @@ export type Package = {
 
 export type AddOn = { id: string; nama: string; harga: number; keterangan: string };
 
-// Validated at module load, so bad data fails the build instead of the browser.
-export const PACKAGES: Package[] = (packagesData as Package[]).map((pkg) => {
-  if (!categoryOf(pkg.kategori)) throw new Error(`Package ${pkg.id} has unknown category`);
-  if (pkg.hargaCoret !== null && pkg.hargaCoret <= pkg.harga) {
-    throw new Error(`Package ${pkg.id} has hargaCoret <= harga`);
-  }
-  if (pkg.promoBerakhir && Number.isNaN(Date.parse(pkg.promoBerakhir))) {
-    throw new Error(`Package ${pkg.id} has an invalid promoBerakhir`);
-  }
-  return pkg;
-});
-
-export const ADDONS: AddOn[] = addonsData as AddOn[];
+export function assertCategory(slug: string): CategorySlug {
+  const category = categoryOf(slug);
+  if (!category) throw new Error(`Kategori tidak dikenal: ${slug}`);
+  return category.slug;
+}
 
 const rupiah = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
 
@@ -57,15 +50,6 @@ export function formatCetak(items: PrintItem[]): string {
 /** Facilility list sorted present-first, so ✓ rows always lead. */
 export function sortedFacilities(facilities: Facility[]): Facility[] {
   return [...facilities].sort((a, b) => Number(b.ada) - Number(a.ada));
-}
-
-export function packagesOf(kategori?: string): Package[] {
-  if (!kategori) return PACKAGES;
-  return PACKAGES.filter((pkg) => pkg.kategori === kategori);
-}
-
-export function packageById(id: string): Package | undefined {
-  return PACKAGES.find((pkg) => pkg.id === id);
 }
 
 /** The comparison table lists every facility label used by the category. */

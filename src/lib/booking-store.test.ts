@@ -32,15 +32,17 @@ test(
   "public booking is persisted and blocks overlapping slots",
   { skip: enabled ? false : "DATABASE_URL tidak di-set" },
   async () => {
-    const [{ createBooking, getAvailability }, { prisma }, { packageById }, { priceOf }] =
+    const [{ createBooking, getAvailability }, { prisma }, { priceOf }] =
       await Promise.all([
         import("./booking-store"),
         import("./prisma"),
-        import("./packages"),
         import("./booking"),
       ]);
 
-    const pkg = packageById("wedding-essential");
+    const pkg = await prisma.package.findFirst({
+      where: { id: "wedding-essential" },
+      select: { id: true, nama: true, durasiMenit: true, harga: true, kategori: true },
+    });
     assert.ok(pkg);
 
     let kode: string | null = null;
@@ -98,18 +100,19 @@ test(
     const [
       { DateBlockedError, createBooking },
       { prisma },
-      { packageById },
       { priceOf },
       { Client },
     ] = await Promise.all([
       import("./booking-store"),
       import("./prisma"),
-      import("./packages"),
       import("./booking"),
       import("pg"),
     ]);
 
-    const pkg = packageById("wedding-essential");
+    const pkg = await prisma.package.findFirst({
+      where: { id: "wedding-essential" },
+      select: { id: true, nama: true, durasiMenit: true, harga: true, kategori: true },
+    });
     assert.ok(pkg);
     const date = "2027-03-12";
     const email = "blocked-midflight@example.test";

@@ -76,6 +76,21 @@ export async function listCategories() {
   return prisma.category.findMany({ orderBy: [{ urutan: "asc" }, { slug: "asc" }] });
 }
 
+/** Price catalog for the manage screen: hidden rows included, children ordered. */
+export async function listPackagesForManage() {
+  return prisma.package.findMany({
+    orderBy: [{ urutan: "asc" }, { nama: "asc" }],
+    include: {
+      cetak: { orderBy: { urutan: "asc" } },
+      fasilitas: { orderBy: { urutan: "asc" } },
+    },
+  });
+}
+
+export async function listAddOnsForManage() {
+  return prisma.addOn.findMany({ orderBy: [{ urutan: "asc" }, { nama: "asc" }] });
+}
+
 export async function listGalleries() {
   return prisma.gallery.findMany({
     orderBy: { updatedAt: "desc" },

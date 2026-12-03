@@ -7,7 +7,7 @@ import { BookingWizard } from "@/components/public/booking-wizard";
 import { BookingIntro } from "@/components/public/booking-intro";
 import { CATEGORY_SLUGS } from "@/lib/categories";
 import { isRoomId, type RoomId } from "@/lib/booking";
-import { packageById } from "@/lib/packages";
+import { listAddOns, listPackages } from "@/lib/packages-store";
 
 export const metadata: Metadata = {
   title: "Pemesanan — Lenscraft Photography",
@@ -63,15 +63,25 @@ export default function BookingPage({
 }
 
 async function BookingBody({ searchParams }: { searchParams: Promise<Search> }) {
-  const params = await searchParams;
-  const paket = params.paket && packageById(params.paket) ? params.paket : undefined;
+  const [params, packages, addons] = await Promise.all([
+    searchParams,
+    listPackages(),
+    listAddOns(),
+  ]);
+  const paket = params.paket && packages.some((pkg) => pkg.id === params.paket) ? params.paket : undefined;
   const layanan = CATEGORY_SLUGS.find((slug) => slug === params.layanan);
   const ruang: RoomId | undefined = params.ruang && isRoomId(params.ruang) ? params.ruang : undefined;
 
   return (
     <div className="mx-auto w-full max-w-[1200px] px-6 py-12 md:px-10 md:py-16">
       <BookingIntro />
-      <BookingWizard initialPaket={paket} initialLayanan={layanan} initialRuang={ruang} />
+      <BookingWizard
+        packages={packages}
+        addons={addons}
+        initialPaket={paket}
+        initialLayanan={layanan}
+        initialRuang={ruang}
+      />
     </div>
   );
 }

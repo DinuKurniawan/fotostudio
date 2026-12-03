@@ -3,12 +3,11 @@ import assert from "node:assert/strict";
 import {
   computeAvailability,
   occupiedStarts,
-  packageDuration,
   priceOf,
   rescheduleBlockedReason,
 } from "./booking";
 
-const PKG = "wedding-essential";
+const PKG = { id: "wedding-essential", durasiMenit: 480 };
 const ROOM = "studio-a";
 /** 2026-12-04 is a Friday; 2026-12-06 a Sunday. */
 const NOW = new Date("2026-12-01T03:00:00.000Z");
@@ -61,12 +60,6 @@ test("a 2-hour session blocks its own and overlapping start times", () => {
   for (const waktu of ["09:00", "09:30", "10:00"]) {
     assert.equal(result.slots.find((slot) => slot.waktu === waktu)?.status, "PENUH");
   }
-});
-
-test("duration falls back to the package name, then one slot", () => {
-  assert.equal(packageDuration("wedding-essential", "Essential"), 480);
-  assert.equal(packageDuration("manual", "Essential"), 480);
-  assert.equal(packageDuration("manual", "Paket lama"), 30);
 });
 
 test("reschedule needs an active booking and at least 48 hours", () => {

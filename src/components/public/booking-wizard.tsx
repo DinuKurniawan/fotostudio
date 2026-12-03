@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { BOOKING_CONFIG, ROOMS, type RoomId } from "@/lib/booking";
-import { ADDONS, PACKAGES, formatRupiah, packageById } from "@/lib/packages";
+import { formatRupiah, type AddOn, type Package } from "@/lib/packages";
 import { CATEGORIES } from "@/lib/categories";
 import { whatsappLink } from "@/lib/site-config";
 import { CalendarSlotPicker } from "./calendar-slot-picker";
@@ -41,10 +41,14 @@ function roomName(id: string) {
 }
 
 export function BookingWizard({
+  packages,
+  addons,
   initialPaket,
   initialLayanan,
   initialRuang,
 }: {
+  packages: Package[];
+  addons: AddOn[];
   initialPaket?: string;
   initialLayanan?: string;
   initialRuang?: RoomId;
@@ -79,9 +83,9 @@ export function BookingWizard({
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
 
-  const pkg = paketId ? packageById(paketId) : undefined;
-  const addons = ADDONS.filter((addon) => addonIds.includes(addon.id));
-  const addonTotal = addons.reduce((sum, addon) => sum + addon.harga, 0);
+  const pkg = paketId ? packages.find((entry) => entry.id === paketId) : undefined;
+  const selectedAddons = addons.filter((addon) => addonIds.includes(addon.id));
+  const addonTotal = selectedAddons.reduce((sum, addon) => sum + addon.harga, 0);
   const total = (pkg?.harga ?? 0) + addonTotal;
   const dp = Math.round((total * BOOKING_CONFIG.dpPercent) / 100);
 
@@ -106,9 +110,9 @@ export function BookingWizard({
       : CATEGORIES;
     return allowed.map((category) => ({
       category,
-      packages: PACKAGES.filter((entry) => entry.kategori === category.slug),
+      packages: packages.filter((entry) => entry.kategori === category.slug),
     }));
-  }, [initialLayanan]);
+  }, [initialLayanan, packages]);
 
   function toggleAddon(id: string) {
     setAddonIds((current) =>
@@ -224,7 +228,7 @@ export function BookingWizard({
   }
 
   if (step === 5 && confirmation) {
-    return <Confirmation data={confirmation} />;
+    return <Confirmation data={confirmation} packages={packages} />;
   }
 
   return (
@@ -290,7 +294,7 @@ export function BookingWizard({
                 Add-on
               </p>
               <ul className="mt-3 flex flex-col gap-2">
-                {ADDONS.map((addon) => (
+                {addons.map((addon) => (
                   <li key={addon.id}>
                     <label className="flex cursor-pointer items-center justify-between gap-4 border border-(--pub-sand-200) bg-white p-3.5 hover:border-(--pub-ink-900)">
                       <span className="flex items-start gap-3">
@@ -553,8 +557,8 @@ export function BookingWizard({
               <Row label="Ruang" value={roomName(ruang)} />
               <Row label="Nama" value={nama} />
               <Row label="WhatsApp" value={whatsapp} />
-              {addons.length > 0 ? (
-                <Row label="Add-on" value={addons.map((addon) => addon.nama).join(", ")} />
+              {selectedAddons.length > 0 ? (
+                <Row label="Add-on" value={selectedAddons.map((addon) => addon.nama).join(", ")} />
               ) : null}
             </dl>
 
@@ -603,7 +607,7 @@ export function BookingWizard({
       <aside className="lg:col-span-5">
         <BookingSummary
           pkg={pkg}
-          addons={addons}
+          addons={selectedAddons}
           total={total}
           dp={dp}
           tanggal={tanggal}
@@ -708,7 +712,7 @@ function BookingSummary({
   holdLeft,
   step,
 }: {
-  pkg: ReturnType<typeof packageById>;
+  pkg: Package | undefined;
   addons: { id: string; nama: string; harga: number }[];
   total: number;
   dp: number;
@@ -785,8 +789,8 @@ function BookingSummary({
   );
 }
 
-function Confirmation({ data }: { data: Confirmation }) {
-  const pkg = packageById(data.paketId);
+function Confirmation({ data, packages }: { data: Confirmation; packages: Package[] }) {
+  const pkg = packages.find((entry) => entry.id === data.paketId);
   const summary = `Booking ${data.kode} — ${pkg?.nama ?? ""} pada ${formatTanggal(data.tanggal)} pukul ${data.waktu} di ${roomName(data.ruang)}. DP ${formatRupiah(data.dp)}.`;
 
   const ics = [

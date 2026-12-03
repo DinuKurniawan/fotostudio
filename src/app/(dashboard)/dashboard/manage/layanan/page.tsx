@@ -1,55 +1,62 @@
-import { requireScope } from "@/lib/dashboard/queries";
-import { ADDONS, formatRupiah, packagesOf } from "@/lib/packages";
 import { CATEGORIES } from "@/lib/categories";
-import { Card, PageHeader } from "@/components/dashboard/ui";
-import { categoryMeta } from "@/lib/dashboard/format";
+import { PageHeader } from "@/components/dashboard/ui";
+import { listAddOnsForManage, listPackagesForManage, requireScope } from "@/lib/dashboard/queries";
+import { PackageManager, type AddOnRow, type PackageRow } from "./package-manager";
 
 export const instant = false;
 
+/** @db.Date-ish dates are rendered in Jakarta so the input shows the day the
+ *  editor picked, not the UTC day stored. */
+const jakartaDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Jakarta",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 export default async function ServicesManagePage() {
-  await requireScope("manage");
+  const user = await requireScope("manage");
+  const [packages, addons] = await Promise.all([
+    listPackagesForManage(),
+    listAddOnsForManage(),
+  ]);
+
+  const rows: PackageRow[] = packages.map((pkg) => ({
+    id: pkg.id,
+    kategori: pkg.kategori,
+    nama: pkg.nama,
+    harga: pkg.harga,
+    hargaCoret: pkg.hargaCoret,
+    durasiMenit: pkg.durasiMenit,
+    fotoEdit: pkg.fotoEdit,
+    kostum: pkg.kostum,
+    maxOrang: pkg.maxOrang,
+    populer: pkg.populer,
+    tampil: pkg.tampil,
+    promoBerakhir: pkg.promoBerakhir ? jakartaDate.format(pkg.promoBerakhir) : null,
+    cetak: pkg.cetak.map((item) => ({ ukuran: item.ukuran, jumlah: item.jumlah })),
+    fasilitas: pkg.fasilitas.map((item) => ({ label: item.label, ada: item.ada })),
+  }));
+
+  const addonRows: AddOnRow[] = addons.map((addon) => ({
+    id: addon.id,
+    nama: addon.nama,
+    harga: addon.harga,
+    keterangan: addon.keterangan,
+  }));
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title="Layanan & Paket" description="Harga dan fasilitas yang ditampilkan di halaman Layanan." />
-      {CATEGORIES.map((category) => (
-        <Card key={category.slug} title={category.name} subtitle={category.description}>
-          <ul className="divide-y divide-(--dash-border)">
-            {packagesOf(category.slug).map((pkg) => {
-              const meta = categoryMeta(pkg.kategori);
-              return (
-                <li key={pkg.id} className="flex flex-wrap items-center gap-3 py-3">
-                  <span aria-hidden="true" className="grid size-8 place-items-center rounded-full text-[12px] font-semibold text-white" style={{ background: meta.color }}>
-                    {meta.initial}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[14px] font-medium text-(--dash-ink)">{pkg.nama}</span>
-                    <span className="block text-[12px] text-(--dash-text-secondary)">
-                      {pkg.durasiMenit} menit · {pkg.fotoEdit} file edit · maks {pkg.maxOrang} orang
-                    </span>
-                  </span>
-                  <span className="tabular text-right text-[14px] text-(--dash-ink)">{formatRupiah(pkg.harga)}</span>
-                  {pkg.populer ? <span className="rounded-(--dash-radius-pill) bg-(--dash-brand-50) px-2 py-0.5 text-[11px] font-medium text-(--dash-brand-700)">Populer</span> : null}
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
-      ))}
-
-      <Card title="Add-on" subtitle={`${ADDONS.length} tambahan tersedia`}>
-        <ul className="divide-y divide-(--dash-border)">
-          {ADDONS.map((addon) => (
-            <li key={addon.id} className="flex items-center justify-between gap-3 py-3">
-              <span>
-                <span className="block text-[14px] text-(--dash-ink)">{addon.nama}</span>
-                <span className="block text-[12px] text-(--dash-text-secondary)">{addon.keterangan}</span>
-              </span>
-              <span className="tabular text-[14px] text-(--dash-ink)">{formatRupiah(addon.harga)}</span>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <PageHeader
+        title="Layanan & Paket"
+        description="Harga, fasilitas, dan add-on yang tampil di halaman Layanan serta dipakai saat booking."
+      />
+      <PackageManager
+        categories={CATEGORIES.map((category) => ({ slug: category.slug, name: category.name }))}
+        packages={rows}
+        addons={addonRows}
+        canEdit={user.role === "OWNER" || user.role === "EDITOR"}
+      />
     </div>
   );
 }

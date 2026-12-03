@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { SLOT_TX_OPTIONS, busySlots, getAvailability, isSlotConflict } from "@/lib/booking-store";
+import {
+  SLOT_TX_OPTIONS,
+  busySlots,
+  getAvailability,
+  isSlotConflict,
+  packageDurationFor,
+} from "@/lib/booking-store";
 import {
   RESCHEDULE_CONFIG,
   occupiedStarts,
-  packageDuration,
   rescheduleBlockedReason,
 } from "@/lib/booking";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
@@ -137,7 +142,10 @@ export async function POST(request: Request) {
       if (used >= RESCHEDULE_CONFIG.maxPerBooking) return "limit" as const;
 
       const busy = await busySlots(tx, data.tanggal, booking.ruang, booking.id);
-      const wanted = occupiedStarts(data.waktu, packageDuration(booking.paketId, booking.paketNama));
+      const wanted = occupiedStarts(
+        data.waktu,
+        await packageDurationFor(tx, booking.paketId, booking.paketNama),
+      );
       if (wanted.some((start) => busy.has(start))) return "slot" as const;
 
       await tx.booking.update({

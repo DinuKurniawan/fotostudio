@@ -211,6 +211,68 @@ model Category {
   @@map("categories")
 }
 
+/// Price catalog shown on /layanan and used by booking. `id` stays a readable
+/// slug because /booking?paket=… links and booking rows snapshot it.
+model Package {
+  id            String    @id
+  kategori      String
+  nama          String
+  harga         Int
+  hargaCoret    Int?
+  durasiMenit   Int       @default(60)
+  fotoEdit      Int       @default(0)
+  kostum        Int       @default(0)
+  maxOrang      Int       @default(2)
+  populer       Boolean   @default(false)
+  promoBerakhir DateTime?
+  urutan        Int       @default(0)
+  tampil        Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  cetak         PackagePrint[]
+  fasilitas     PackageFacility[]
+
+  @@index([kategori, urutan])
+  @@map("packages")
+}
+
+model PackagePrint {
+  id        String  @id @default(cuid())
+  packageId String
+  package   Package @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  ukuran    String
+  jumlah    Int     @default(1)
+  urutan    Int     @default(0)
+
+  @@index([packageId, urutan])
+  @@map("package_prints")
+}
+
+model PackageFacility {
+  id        String  @id @default(cuid())
+  packageId String
+  package   Package @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  label     String
+  ada       Boolean @default(true)
+  urutan    Int     @default(0)
+
+  @@index([packageId, urutan])
+  @@map("package_facilities")
+}
+
+model AddOn {
+  id         String   @id
+  nama       String
+  harga      Int
+  keterangan String
+  urutan     Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("addons")
+}
+
 model Gallery {
   id          String       @id @default(cuid())
   judul       String

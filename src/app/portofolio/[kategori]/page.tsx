@@ -7,9 +7,8 @@ import { PhotoGallery } from "@/components/public/photo-gallery";
 import { EmptyState } from "@/components/public/empty-state";
 import { CtaBand } from "@/components/public/cta-band";
 import { CATEGORIES } from "@/lib/categories";
-import { getPublicCategories, getPublicPhotos } from "@/lib/public/queries";
+import { getPublicCategories, getPublicPackages, getPublicPhotos } from "@/lib/public/queries";
 import { PackageCard } from "@/components/public/package-card";
-import { packagesOf } from "@/lib/packages";
 
 type Params = { kategori: string };
 
@@ -55,7 +54,7 @@ export default async function CategoryPage({ params }: { params: Promise<Params>
 
   const photos = (await getPublicPhotos()).filter((photo) => photo.kategori === category.slug);
   const cover = photos[0];
-  const packages = packagesOf(category.slug);
+  const packages = (await getPublicPackages()).filter((pkg) => pkg.kategori === category.slug);
 
   return (
     <>

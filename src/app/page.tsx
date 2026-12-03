@@ -5,8 +5,8 @@ import Link from "next/link";
 import { HOME } from "@/lib/home";
 import { siteConfig } from "@/lib/site-config";
 import { CATEGORIES } from "@/lib/categories";
-import { PACKAGES, formatRupiah } from "@/lib/packages";
-import { getApprovedReviews, getPublicPhotos } from "@/lib/public/queries";
+import { formatRupiah } from "@/lib/packages";
+import { getApprovedReviews, getPublicPackages, getPublicPhotos } from "@/lib/public/queries";
 import { RevealOnScroll } from "@/components/public/reveal-on-scroll";
 import { Testimonials } from "@/components/public/testimonials";
 import { EmptyState } from "@/components/public/empty-state";
@@ -49,7 +49,11 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [photos, reviews] = await Promise.all([getPublicPhotos(), getApprovedReviews()]);
+  const [photos, reviews, packages] = await Promise.all([
+    getPublicPhotos(),
+    getApprovedReviews(),
+    getPublicPackages(),
+  ]);
 
   /** Wedding cover for structured data; the hero keeps its own art-directed frame. */
   const heroPhoto = photos.find((photo) => photo.kategori === "wedding");
@@ -69,8 +73,8 @@ export default async function HomePage() {
     avatarAlt: review.fotoAlt,
   }));
 
-  const popular = PACKAGES.filter((pkg) => pkg.populer).slice(0, 3);
-  const homePackages = popular.length > 0 ? popular : PACKAGES.slice(0, 3);
+  const popular = packages.filter((pkg) => pkg.populer).slice(0, 3);
+  const homePackages = popular.length > 0 ? popular : packages.slice(0, 3);
 
   const jsonLd = {
     "@context": "https://schema.org",

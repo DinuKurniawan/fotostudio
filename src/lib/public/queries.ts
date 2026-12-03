@@ -3,6 +3,8 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { CATEGORIES, CATEGORY_SLUGS, categoryOf, type Category } from "@/lib/categories";
+import { listAddOns, listPackages } from "@/lib/packages-store";
+import type { AddOn, Package } from "@/lib/packages";
 import type { Photo } from "@/lib/photos";
 import type { Block, Post } from "@/lib/posts";
 import type { Job } from "@/lib/jobs";
@@ -78,9 +80,24 @@ export async function getPublicCategories(): Promise<PublicCategory[]> {
   }).sort((a, b) => a.urutan - b.urutan);
 }
 
-export type PublicCategoryCover = { src: string; alt: string };
+/** Price catalog for /layanan, the home teaser and category pages. */
+export async function getPublicPackages(): Promise<Package[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(TAG);
 
-/** Cover chosen in the dashboard for the newest published gallery per category.
+  return listPackages();
+}
+
+export async function getPublicAddOns(): Promise<AddOn[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(TAG);
+
+  return listAddOns();
+}
+
+export type PublicCategoryCover = { src: string; alt: string };/** Cover chosen in the dashboard for the newest published gallery per category.
  *  Used by the portfolio hero so each tab has a controlled image rather than
  *  whichever photo happened to be first in the feed. */
 export async function getPublicCategoryCovers(): Promise<

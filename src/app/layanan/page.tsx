@@ -10,8 +10,9 @@ import { CtaBand } from "@/components/public/cta-band";
 import { ArrowRight } from "@/components/public/icons";
 import { CATEGORIES } from "@/lib/categories";
 import { siteConfig } from "@/lib/site-config";
-import { getPublicPhotos } from "@/lib/public/queries";
-import { ADDONS, formatRupiah, packagesOf } from "@/lib/packages";
+import { getPublicAddOns, getPublicPackages, getPublicPhotos } from "@/lib/public/queries";
+import { formatRupiah } from "@/lib/packages";
+import type { Package } from "@/lib/packages";
 
 export const metadata: Metadata = {
   title: "Layanan & Harga — Lenscraft Photography",
@@ -29,10 +30,13 @@ export const metadata: Metadata = {
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://lenscraft.example";
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@graph": CATEGORIES.flatMap((category) =>
-    packagesOf(category.slug).map((pkg) => ({
+function buildJsonLd(packages: Package[]) {
+  return {
+    "@context": "https://schema.org",
+    "@graph": CATEGORIES.flatMap((category) =>
+      packages
+        .filter((pkg) => pkg.kategori === category.slug)
+        .map((pkg) => ({
       "@type": "Service",
       "@id": `${SITE}/layanan#${pkg.id}`,
       name: `${category.name} — ${pkg.nama}`,
@@ -52,10 +56,16 @@ const jsonLd = {
       },
     })),
   ),
-};
+  };
+}
 
 export default async function ServicesPage() {
-  const cover = (await getPublicPhotos())[0];
+  const [cover, packages, addons] = await Promise.all([
+    getPublicPhotos().then((photos) => photos[0]),
+    getPublicPackages(),
+    getPublicAddOns(),
+  ]);
+  const jsonLd = buildJsonLd(packages);
 
   return (
     <>
@@ -78,7 +88,7 @@ export default async function ServicesPage() {
         <SectionTabs />
 
         {CATEGORIES.map((category) => {
-          const packages = packagesOf(category.slug);
+          const categoryPackages = packages.filter((pkg) => pkg.kategori === category.slug);
           return (
             <section
               key={category.slug}
@@ -103,7 +113,7 @@ export default async function ServicesPage() {
                 </div>
 
                 <ul className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-                  {packages.map((pkg) => (
+                  {categoryPackages.map((pkg) => (
                     <li key={pkg.id} className="flex">
                       <PackageCard pkg={pkg} />
                     </li>
@@ -115,7 +125,7 @@ export default async function ServicesPage() {
                     Bandingkan paket {category.eyebrow}
                   </h3>
                   <div className="mt-5">
-                    <PackageCompare packages={packages} />
+                    <PackageCompare packages={categoryPackages} />
                   </div>
                 </div>
               </div>
@@ -140,7 +150,7 @@ export default async function ServicesPage() {
             </p>
 
             <ul className="mt-10 grid gap-x-10 gap-y-0 md:grid-cols-2">
-              {ADDONS.map((addon) => (
+              {addons.map((addon) => (
                 <li
                   key={addon.id}
                   className="flex items-start justify-between gap-6 border-b border-(--pub-sand-200) py-5"

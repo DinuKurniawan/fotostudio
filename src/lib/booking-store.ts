@@ -3,14 +3,47 @@ import type { Prisma } from "@/generated/prisma/client";
 import {
   computeAvailability,
   occupiedStarts,
-  packageDuration,
   suggestSlots,
   type Availability,
   type BookingFormInput,
 } from "./booking";
-import { ADDONS, type Package } from "@/lib/packages";
 
 type Db = Prisma.TransactionClient;
+
+/** Slot length for a stored booking. The catalog row is authoritative; the
+ *  name snapshot covers packages deleted after the booking was taken. */
+async function packageDurations(db: Db): Promise<{ byId: Map<string, number>; byName: Map<string, number> }> {
+  const rows = await db.package.findMany({ select: { id: true, nama: true, durasiMenit: true } });
+  return {
+    byId: new Map(rows.map((row) => [row.id, row.durasiMenit])),
+    byName: new Map(rows.map((row) => [row.nama, row.durasiMenit])),
+  };
+}
+
+function durationOf(
+  row: { paketId: string; paketNama: string },
+  catalog: { byId: Map<string, number>; byName: Map<string, number> },
+): number {
+  return catalog.byId.get(row.paketId) ?? catalog.byName.get(row.paketNama) ?? 30;
+}
+
+/** Same fallback for a single booking, e.g. when a reschedule re-checks slots. */
+export async function packageDurationFor(
+  db: Db,
+  paketId: string,
+  paketNama: string,
+): Promise<number> {
+  const byId = await db.package.findFirst({
+    where: { id: paketId },
+    select: { durasiMenit: true },
+  });
+  if (byId) return byId.durasiMenit;
+  const byName = await db.package.findFirst({
+    where: { nama: paketNama },
+    select: { durasiMenit: true },
+  });
+  return byName?.durasiMenit ?? 30;
+}
 
 /** Thrown when a slot was taken between the page's availability check and the
  *  insert. Writers on the same room-day are serialised by an advisory lock. */
@@ -89,9 +122,10 @@ export async function busySlots(
     },
     select: { waktu: true, paketId: true, paketNama: true },
   });
+  const catalog = await packageDurations(db);
   const busy = new Set<string>();
   for (const row of rows) {
-    for (const start of occupiedStarts(row.waktu, packageDuration(row.paketId, row.paketNama))) {
+    for (const start of occupiedStarts(row.waktu, durationOf(row, catalog))) {
       busy.add(start);
     }
   }
@@ -105,11 +139,13 @@ export async function getAvailability(
   /** The booking being moved still blocks its old slot; leave it out. */
   excludeId?: string,
 ): Promise<Availability> {
-  const [busy, blocked] = await Promise.all([
+  const [pkg, busy, blocked] = await Promise.all([
+    prisma.package.findUnique({ where: { id: paketId }, select: { id: true, durasiMenit: true } }),
     busySlots(prisma, tanggal, ruang, excludeId),
     prisma.blockedDate.findUnique({ where: { tanggal: dayOf(tanggal) }, select: { id: true } }),
   ]);
-  return computeAvailability(tanggal, paketId, ruang, new Date(), busy, Boolean(blocked));
+  if (!pkg) throw new Error("Paket tidak ditemukan.");
+  return computeAvailability(tanggal, pkg, ruang, new Date(), busy, Boolean(blocked));
 }
 
 export async function suggestFreeSlots(
@@ -118,9 +154,14 @@ export async function suggestFreeSlots(
   ruang: string,
   waktu: string,
 ): Promise<string[]> {
+  const pkg = await prisma.package.findUnique({
+    where: { id: paketId },
+    select: { id: true, durasiMenit: true },
+  });
+  if (!pkg) return [];
   return suggestSlots(
     tanggal,
-    paketId,
+    pkg,
     ruang,
     waktu,
     new Date(),
@@ -144,14 +185,18 @@ export async function nextKode(db: Db): Promise<string> {
  *  constraint still catches number collisions; the loop retries with the next. */
 export async function createBooking(
   data: BookingFormInput,
-  pkg: Package,
+  pkg: { id: string; nama: string; durasiMenit: number; kategori: string },
   price: { total: number; dp: number },
 ): Promise<string> {
   const email = data.email.toLowerCase();
-  // Only keep ids the catalog knows, so the snapshot can't hold junk.
-  // ponytail: addons live in JSON; move to a DB table when they become editable.
-  const addons = data.addons.filter((id) => ADDONS.some((addon) => addon.id === id));
-  const wanted = occupiedStarts(data.waktu, packageDuration(pkg.id, pkg.nama));
+  // Only keep ids the catalog still sells, so the snapshot can't hold junk.
+  const known = await prisma.addOn.findMany({
+    where: { id: { in: data.addons } },
+    select: { id: true },
+  });
+  const knownIds = new Set(known.map((addon) => addon.id));
+  const addons = [...new Set(data.addons)].filter((id) => knownIds.has(id));
+  const wanted = occupiedStarts(data.waktu, pkg.durasiMenit);
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const kode = await nextKode(prisma);

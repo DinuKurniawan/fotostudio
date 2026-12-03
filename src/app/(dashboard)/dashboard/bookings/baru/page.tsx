@@ -2,7 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireScope } from "@/lib/dashboard/queries";
 import { PageHeader } from "@/components/dashboard/ui";
-import { PACKAGES } from "@/lib/packages";
+import { listPackages } from "@/lib/packages-store";
 import { NewBookingForm } from "./new-form";
 
 export const instant = false;
@@ -14,7 +14,7 @@ export default async function NewBookingPage() {
     select: { id: true, nama: true, email: true, whatsapp: true },
   });
 
-  const packages = PACKAGES.map((pkg) => ({
+  const packages = (await listPackages()).map((pkg) => ({
     id: pkg.id,
     nama: pkg.nama,
     kategori: pkg.kategori,

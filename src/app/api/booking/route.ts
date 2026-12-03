@@ -12,7 +12,7 @@ import {
   isSlotConflict,
   suggestFreeSlots,
 } from "@/lib/booking-store";
-import { ADDONS, packageById } from "@/lib/packages";
+import { getPackage, listAddOns } from "@/lib/packages-store";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
 import { notifyStudio } from "@/lib/notify";
 import { verifyTurnstile } from "@/lib/turnstile";
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, kode, total: 0, dp: 0 });
   }
 
-  const pkg = packageById(data.paket);
+  const pkg = await getPackage(data.paket);
   if (!pkg) {
     return NextResponse.json(
       { ok: false, errors: { paket: "Paket tidak ditemukan." } },
@@ -93,10 +93,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const addonTotal = ADDONS.filter((addon) => data.addons.includes(addon.id)).reduce(
-      (sum, addon) => sum + addon.harga,
-      0,
-    );
+    const addons = await listAddOns();
+    const addonTotal = addons
+      .filter((addon) => data.addons.includes(addon.id))
+      .reduce((sum, addon) => sum + addon.harga, 0);
     const { total, dp } = priceOf(pkg, addonTotal);
 
     const kode = await createBooking(
