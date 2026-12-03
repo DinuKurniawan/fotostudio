@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { createCategory, moveCategory, updateCategory } from "@/lib/dashboard/actions";
+import { moveCategory, updateCategory } from "@/lib/dashboard/actions";
 import { Badge, Card } from "@/components/dashboard/ui";
 import { Modal, toast } from "@/components/dashboard/overlay";
-import { AddButton } from "@/components/dashboard/content-ui";
+import { NewCategoryButton } from "@/components/dashboard/new-category-button";
 import { IconArrowDown, IconArrowUp } from "@/components/dashboard/icons";
 
 export type CategoryRow = {
@@ -32,11 +32,8 @@ export function CategoryManager({
   canEdit: boolean;
 }) {
   const [editing, setEditing] = useState<CategoryRow | null>(null);
-  const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [createError, setCreateError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const [createPending, startCreate] = useTransition();
 
   function move(category: CategoryRow, arah: "naik" | "turun") {
     const formData = new FormData();
@@ -65,33 +62,11 @@ export function CategoryManager({
     });
   }
 
-  function submitCreate(formData: FormData) {
-    setCreateError(null);
-    startCreate(async () => {
-      try {
-        await createCategory(formData);
-        toast("success", "Kategori ditambahkan");
-        setAdding(false);
-      } catch (cause) {
-        setCreateError(cause instanceof Error ? cause.message : "Gagal menambah kategori");
-      }
-    });
-  }
-
   return (
     <Card
       title="Kategori tab"
       subtitle="Label, judul, dan deskripsi kategori di halaman portofolio."
-      action={
-        <AddButton
-          label="Tambah kategori"
-          disabled={!canEdit}
-          onClick={() => {
-            setCreateError(null);
-            setAdding(true);
-          }}
-        />
-      }
+      action={<NewCategoryButton canEdit={canEdit} />}
     >
       {!canEdit ? (
         <p className="mb-4 rounded-(--dash-radius-inner) bg-(--dash-surface-muted) px-4 py-3 text-[13px] text-(--dash-text-secondary)">
@@ -255,96 +230,6 @@ export function CategoryManager({
             </div>
           </form>
         ) : null}
-      </Modal>
-
-      <Modal
-        open={adding}
-        onClose={() => {
-          if (!createPending) setAdding(false);
-        }}
-        title="Tambah kategori"
-      >
-        <form action={submitCreate} className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1.5">
-            <span className={labelClass}>Nama kategori</span>
-            <input
-              name="nama"
-              required
-              minLength={2}
-              maxLength={60}
-              autoFocus
-              placeholder="Mis. Maternity"
-              className={inputClass}
-            />
-            <span className="text-[12px] text-(--dash-text-tertiary)">
-              Slug URL dibuat otomatis dari nama, mis. /portofolio/maternity.
-            </span>
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className={labelClass}>Label tab</span>
-            <input
-              name="tab"
-              required
-              maxLength={24}
-              placeholder="Mis. Maternity"
-              className={inputClass}
-            />
-            <span className="text-[12px] text-(--dash-text-tertiary)">Teks pendek di filter portofolio.</span>
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className={labelClass}>Eyebrow</span>
-            <input
-              name="eyebrow"
-              required
-              maxLength={32}
-              placeholder="Mis. Maternity"
-              className={inputClass}
-            />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className={labelClass}>Deskripsi</span>
-            <textarea
-              name="deskripsi"
-              required
-              minLength={10}
-              maxLength={400}
-              rows={4}
-              placeholder="Deskripsi yang tampil di halaman kategori dan layanan."
-              className="min-h-28 w-full resize-y rounded-(--dash-radius-inner) bg-(--dash-surface-muted) px-3 py-2.5 text-[14px] leading-6 text-(--dash-ink) outline-none focus:ring-2 focus:ring-(--dash-ink)"
-            />
-          </label>
-          <label className="flex items-center gap-3 text-[14px] text-(--dash-ink)">
-            <input
-              type="checkbox"
-              name="tampil"
-              defaultChecked
-              className="size-5 rounded-md accent-(--dash-ink)"
-            />
-            Tampilkan di tab portofolio
-          </label>
-          {createError ? (
-            <p role="alert" className="rounded-(--dash-radius-inner) bg-(--dash-danger-bg) px-3 py-2 text-[13px] text-(--dash-danger-text)">
-              {createError}
-            </p>
-          ) : null}
-          <div className="mt-2 flex justify-end gap-3">
-            <button
-              type="button"
-              disabled={createPending}
-              onClick={() => setAdding(false)}
-              className="h-11 rounded-(--dash-radius-pill) bg-(--dash-surface-muted) px-4 text-[14px] font-medium text-(--dash-ink) disabled:opacity-50"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={createPending}
-              className="h-11 rounded-(--dash-radius-pill) bg-(--dash-ink) px-5 text-[14px] font-medium text-(--dash-surface) disabled:opacity-50"
-            >
-              {createPending ? "Menambahkan..." : "Tambah kategori"}
-            </button>
-          </div>
-        </form>
       </Modal>
     </Card>
   );

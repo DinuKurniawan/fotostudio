@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CATEGORIES } from "@/lib/categories";
 import { PageHeader } from "@/components/dashboard/ui";
+import { NewCategoryButton } from "@/components/dashboard/new-category-button";
 import { IconChevronLeft } from "@/components/dashboard/icons";
 import {
   listAddOnsForManage,
@@ -21,7 +22,12 @@ const jakartaDate = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
-export default async function ServicesManagePage() {
+export default async function ServicesManagePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tambah?: string }>;
+}) {
+  const { tambah } = await searchParams;
   const user = await requireScope("manage");
   const [packages, addons, categories] = await Promise.all([
     listPackagesForManage(),
@@ -32,6 +38,7 @@ export default async function ServicesManagePage() {
     categories.length > 0
       ? categories.map((category) => ({ slug: category.slug, name: category.nama }))
       : CATEGORIES.map((category) => ({ slug: category.slug, name: category.name }));
+  const canEdit = user.role === "OWNER" || user.role === "EDITOR";
 
   const rows: PackageRow[] = packages.map((pkg) => ({
     id: pkg.id,
@@ -63,20 +70,33 @@ export default async function ServicesManagePage() {
         title="Layanan & Paket"
         description="Harga, fasilitas, dan add-on yang tampil di halaman Layanan serta dipakai saat booking."
         actions={
-          <Link
-            href="/dashboard/manage"
-            className="inline-flex h-11 items-center gap-1.5 rounded-(--dash-radius-pill) border border-(--dash-border) px-4 text-[14px] font-medium text-(--dash-ink)"
-          >
-            <IconChevronLeft size={16} />
-            Kembali
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/dashboard/manage"
+              className="inline-flex h-11 items-center gap-1.5 rounded-(--dash-radius-pill) border border-(--dash-border) px-4 text-[14px] font-medium text-(--dash-ink)"
+            >
+              <IconChevronLeft size={16} />
+              Kembali
+            </Link>
+            <NewCategoryButton canEdit={canEdit} />
+            {canEdit ? (
+              <Link
+                href="/dashboard/manage/layanan?tambah=paket"
+                className="inline-flex h-11 items-center rounded-(--dash-radius-pill) bg-(--dash-ink) px-5 text-[14px] font-medium text-(--dash-surface)"
+              >
+                Tambah paket
+              </Link>
+            ) : null}
+          </div>
         }
       />
       <PackageManager
+        key={tambah ?? "closed"}
         categories={categoryOptions}
         packages={rows}
         addons={addonRows}
-        canEdit={user.role === "OWNER" || user.role === "EDITOR"}
+        canEdit={canEdit}
+        createOpen={tambah === "paket"}
       />
     </div>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
   createAddOn,
@@ -58,18 +59,29 @@ export function PackageManager({
   packages,
   addons,
   canEdit,
+  createOpen = false,
 }: {
   categories: CategoryOption[];
   packages: PackageRow[];
   addons: AddOnRow[];
   canEdit: boolean;
+  createOpen?: boolean;
 }) {
-  const [dialog, setDialog] = useState<Dialog>(null);
+  const pathname = usePathname();
+  const router = useRouter();
+  const [dialog, setDialog] = useState<Dialog>(
+    createOpen && canEdit ? { mode: "create" } : null,
+  );
   const [addonDialog, setAddonDialog] = useState<AddOnRow | "new" | null>(null);
   const [deleting, setDeleting] = useState<
     { kind: "package" | "addon"; id: string; nama: string } | null
   >(null);
   const [pending, start] = useTransition();
+
+  function closeDialog() {
+    setDialog(null);
+    if (createOpen) router.replace(pathname);
+  }
 
   function confirmDelete() {
     if (!deleting) return;
@@ -104,22 +116,11 @@ export function PackageManager({
             key={category.slug}
             title={category.name}
             subtitle={`${rows.length} paket di /layanan#kategori-${category.slug}`}
-            action={
-              canEdit ? (
-                <button
-                  type="button"
-                  onClick={() => setDialog({ mode: "create" })}
-                  className="h-10 rounded-(--dash-radius-pill) bg-(--dash-ink) px-4 text-[13px] font-medium text-(--dash-surface)"
-                >
-                  Tambah paket
-                </button>
-              ) : null
-            }
           >
             {rows.length === 0 ? (
               <p className="rounded-(--dash-radius-inner) bg-(--dash-surface-muted) px-4 py-6 text-[14px] text-(--dash-text-secondary)">
-                Belum ada paket untuk kategori ini. Jalankan migrasi database agar katalog bawaan
-                muncul, atau tambah paket baru.
+                Belum ada paket untuk kategori ini. Tambahkan lewat tombol Tambah paket di header
+                halaman.
               </p>
             ) : (
               <ul className="divide-y divide-(--dash-border)">
@@ -241,7 +242,7 @@ export function PackageManager({
         key={dialog?.mode === "edit" ? dialog.row.id : dialog ? "create" : "closed"}
         dialog={dialog}
         categories={categories}
-        onClose={() => setDialog(null)}
+        onClose={closeDialog}
       />
 
       <AddOnDialog
