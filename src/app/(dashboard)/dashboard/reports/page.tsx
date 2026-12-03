@@ -1,7 +1,6 @@
-import { requireScope } from "@/lib/dashboard/queries";
+import { requireScope, listCategories } from "@/lib/dashboard/queries";
 import { prisma } from "@/lib/prisma";
 import { categoryMeta, jakartaMonthStart, rp } from "@/lib/dashboard/format";
-import { CATEGORIES } from "@/lib/categories";
 import { Card, PageHeader, StatCard, ProgressBar } from "@/components/dashboard/ui";
 import { DonutChart } from "@/components/dashboard/charts";
 import { IconChart, IconFile, IconMoney } from "@/components/dashboard/icons";
@@ -11,9 +10,10 @@ export const instant = false;
 export default async function ReportsPage() {
   await requireScope("reports");
 
-  const [bookings, payments] = await Promise.all([
+  const [bookings, payments, categories] = await Promise.all([
     prisma.booking.findMany({ select: { kategori: true, total: true, status: true, createdAt: true } }),
     prisma.payment.findMany({ select: { jumlah: true, tanggal: true } }),
+    listCategories(),
   ]);
 
   const revenue = payments.reduce((sum, payment) => sum + payment.jumlah, 0);
@@ -24,10 +24,14 @@ export default async function ReportsPage() {
   const confirmed = bookings.filter((booking) => booking.status === "CONFIRMED" || booking.status === "COMPLETED").length;
   const conversion = bookings.length === 0 ? 0 : Math.round((confirmed / bookings.length) * 1000) / 10;
 
-  const slices = CATEGORIES.map((category) => ({
-    label: category.name,
-    value: bookings.filter((booking) => booking.kategori === category.slug).length,
-    color: categoryMeta(category.slug).color,
+  const categoryNames = new Map(categories.map((category) => [category.slug, category.nama]));
+  const categorySlugs = Array.from(
+    new Set([...categories.map((category) => category.slug), ...bookings.map((booking) => booking.kategori)]),
+  );
+  const slices = categorySlugs.map((slug) => ({
+    label: categoryNames.get(slug) ?? categoryMeta(slug).label,
+    value: bookings.filter((booking) => booking.kategori === slug).length,
+    color: categoryMeta(slug).color,
   }));
 
   const byPackage = new Map<string, number>();

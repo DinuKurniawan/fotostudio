@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { CATEGORY_SLUGS } from "@/lib/categories";
+import { CATEGORY_SLUGS, CATEGORY_SLUG_RE } from "@/lib/categories";
 import { requireUser } from "@/lib/auth/session";
 import {
   DateBlockedError,
@@ -424,9 +424,7 @@ export async function unblockDate(formData: FormData) {
 }
 
 const categorySchema = z.object({
-  slug: z.string().refine((value) => (CATEGORY_SLUGS as readonly string[]).includes(value), {
-    message: "Kategori tidak valid",
-  }),
+  slug: z.string().trim().min(1, "Kategori tidak valid").max(80).regex(CATEGORY_SLUG_RE, "Kategori tidak valid"),
   nama: z.string().trim().min(2, "Nama kategori minimal 2 karakter").max(60, "Nama kategori maksimal 60 karakter"),
   tab: z.string().trim().min(1, "Label tab wajib diisi").max(24, "Label tab maksimal 24 karakter"),
   eyebrow: z.string().trim().min(1, "Eyebrow wajib diisi").max(32, "Eyebrow maksimal 32 karakter"),
@@ -438,7 +436,47 @@ const categorySchema = z.object({
   tampil: z.boolean(),
 });
 
-/** Portfolio categories keep their fixed slugs; only the copy, order, and
+const categoryCopySchema = categorySchema.omit({ slug: true });
+
+/** New categories are real rows (the table already exists); the slug comes
+ *  from the name so every public URL stays readable. */
+export async function createCategory(formData: FormData) {
+  await requireContentEditor();
+
+  const parsed = categoryCopySchema.safeParse({
+    nama: String(formData.get("nama") ?? ""),
+    tab: String(formData.get("tab") ?? ""),
+    eyebrow: String(formData.get("eyebrow") ?? ""),
+    deskripsi: String(formData.get("deskripsi") ?? ""),
+    tampil: formData.get("tampil") === "on",
+  });
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message ?? "Data kategori tidak valid");
+  }
+
+  const slug = slugify(parsed.data.nama) || "kategori";
+  const existing = await prisma.category.findUnique({ where: { slug }, select: { id: true } });
+  if (existing) throw new Error(`Kategori dengan slug "${slug}" sudah ada. Ubah namanya.`);
+
+  const last = await prisma.category.findFirst({ orderBy: { urutan: "desc" }, select: { urutan: true } });
+  const created = await prisma.category.create({
+    data: {
+      slug,
+      ...parsed.data,
+      urutan: Math.max(CATEGORY_SLUGS.length - 1, last?.urutan ?? -1) + 1,
+    },
+  });
+  await log("Tambah kategori", "Category", created.id);
+  updateTag("public-content");
+  revalidatePath("/dashboard/manage/portofolio");
+  revalidatePath("/dashboard/manage/layanan");
+  revalidatePath("/portofolio");
+  revalidatePath("/layanan");
+  revalidatePath("/");
+  return created.slug;
+}
+
+/** Portfolio categories keep their slugs; only the copy, order, and
  *  visibility are editable (packages and bookings reference the slugs). */
 export async function updateCategory(formData: FormData) {
   await requireContentEditor();
@@ -471,8 +509,11 @@ export async function updateCategory(formData: FormData) {
   await log("Perbarui kategori", "Category", current.id);
   updateTag("public-content");
   revalidatePath("/dashboard/manage/portofolio");
+  revalidatePath("/dashboard/manage/layanan");
   revalidatePath("/portofolio");
   revalidatePath(`/portofolio/${current.slug}`);
+  revalidatePath("/layanan");
+  revalidatePath("/");
 }
 
 /** Swaps urutan with the neighbour; order is controlled here, not typed in. */
@@ -481,7 +522,7 @@ export async function moveCategory(formData: FormData) {
 
   const slug = String(formData.get("slug") ?? "");
   const direction = String(formData.get("arah") ?? "") === "naik" ? -1 : 1;
-  if (!(CATEGORY_SLUGS as readonly string[]).includes(slug)) throw new Error("Kategori tidak valid");
+  if (!CATEGORY_SLUG_RE.test(slug)) throw new Error("Kategori tidak valid");
 
   const rows = await prisma.category.findMany({ orderBy: [{ urutan: "asc" }, { slug: "asc" }] });
   const index = rows.findIndex((row) => row.slug === slug);
@@ -496,6 +537,8 @@ export async function moveCategory(formData: FormData) {
   revalidatePath("/dashboard/manage/portofolio");
   revalidatePath("/portofolio");
   revalidatePath(`/portofolio/${slug}`);
+  revalidatePath("/layanan");
+  revalidatePath("/");
 }
 
 /* ------------------------------------------------------------------ */
@@ -563,11 +606,18 @@ function revalidatePortfolio(kategori?: string) {
   if (kategori) revalidatePath(`/portofolio/${kategori}`);
 }
 
+/** Seeded defaults stay valid even on a database whose Category table was
+ *  never filled; anything else must be a category created from the dashboard. */
+async function assertCategoryExists(slug: string) {
+  if (!CATEGORY_SLUG_RE.test(slug)) throw new Error("Kategori tidak valid");
+  if ((CATEGORY_SLUGS as readonly string[]).includes(slug)) return;
+  const row = await prisma.category.findUnique({ where: { slug }, select: { id: true } });
+  if (!row) throw new Error("Kategori tidak valid");
+}
+
 const galleryCreateSchema = z.object({
   judul: z.string().trim().min(3, "Judul minimal 3 karakter").max(90, "Judul maksimal 90 karakter"),
-  kategori: z.string().refine((value) => (CATEGORY_SLUGS as readonly string[]).includes(value), {
-    message: "Kategori tidak valid",
-  }),
+  kategori: z.string().regex(CATEGORY_SLUG_RE, "Kategori tidak valid"),
 });
 
 /** Creates a draft gallery and returns its id so the client can open the editor. */
@@ -578,6 +628,7 @@ export async function createGallery(formData: FormData): Promise<string> {
     kategori: String(formData.get("kategori") ?? ""),
   });
   if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Data galeri tidak valid");
+  await assertCategoryExists(parsed.data.kategori);
 
   const slug = await uniqueGallerySlug(slugify(parsed.data.judul));
   const gallery = await prisma.gallery.create({
@@ -598,9 +649,7 @@ const galleryUpdateSchema = z.object({
     .min(3, "Slug minimal 3 karakter")
     .max(80, "Slug maksimal 80 karakter")
     .regex(SLUG_RE, "Slug hanya huruf kecil, angka, dan tanda hubung."),
-  kategori: z.string().refine((value) => (CATEGORY_SLUGS as readonly string[]).includes(value), {
-    message: "Kategori tidak valid",
-  }),
+  kategori: z.string().regex(CATEGORY_SLUG_RE, "Kategori tidak valid"),
   deskripsi: z.string().trim().max(600, "Deskripsi maksimal 600 karakter"),
   status: z.enum(["DRAFT", "PUBLISHED"]),
 });
@@ -616,6 +665,7 @@ export async function updateGallery(formData: FormData) {
     status: String(formData.get("status") ?? ""),
   });
   if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Data galeri tidak valid");
+  await assertCategoryExists(parsed.data.kategori);
 
   const current = await prisma.gallery.findUnique({ where: { id: parsed.data.id } });
   if (!current) throw new Error("Galeri tidak ditemukan");
@@ -829,9 +879,7 @@ const optionalNumber = (min: number, max: number, label: string) =>
   );
 
 const packageFormSchema = z.object({
-  kategori: z.string().refine((value) => (CATEGORY_SLUGS as readonly string[]).includes(value), {
-    message: "Kategori tidak valid",
-  }),
+  kategori: z.string().regex(CATEGORY_SLUG_RE, "Kategori tidak valid"),
   nama: z.string().trim().min(2, "Nama paket minimal 2 karakter").max(80, "Nama paket maksimal 80 karakter"),
   harga: catalogNumber(0, 2_000_000_000, "Harga"),
   hargaCoret: optionalNumber(1, 2_000_000_000, "Harga coret"),
@@ -936,6 +984,7 @@ function packageChildren(data: ReturnType<typeof parsePackageForm>) {
 export async function createPackage(formData: FormData) {
   await requireContentEditor();
   const data = parsePackageForm(formData);
+  await assertCategoryExists(data.kategori);
   const id = await uniqueCatalogId("package", `${data.kategori}-${slugify(data.nama)}`);
   const last = await prisma.package.findFirst({ orderBy: { urutan: "desc" }, select: { urutan: true } });
 
@@ -964,6 +1013,7 @@ export async function createPackage(formData: FormData) {
 export async function updatePackage(formData: FormData) {
   await requireContentEditor();
   const data = parsePackageForm(formData);
+  await assertCategoryExists(data.kategori);
   const id = String(formData.get("id") ?? "");
   const current = await prisma.package.findUnique({ where: { id }, select: { id: true, kategori: true } });
   if (!current) throw new Error("Paket tidak ditemukan");

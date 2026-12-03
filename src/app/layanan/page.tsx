@@ -9,9 +9,8 @@ import { PackageCompare } from "@/components/public/package-compare";
 import { ToggleAddonButton } from "@/components/public/booking-selection";
 import { CtaBand } from "@/components/public/cta-band";
 import { ArrowRight } from "@/components/public/icons";
-import { CATEGORIES } from "@/lib/categories";
 import { siteConfig } from "@/lib/site-config";
-import { getPublicAddOns, getPublicPackages, getPublicPhotos } from "@/lib/public/queries";
+import { getPublicAddOns, getPublicCategories, getPublicPackages, getPublicPhotos } from "@/lib/public/queries";
 import { formatRupiah } from "@/lib/packages";
 import type { Package } from "@/lib/packages";
 
@@ -31,10 +30,13 @@ export const metadata: Metadata = {
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://lenscraft.example";
 
-function buildJsonLd(packages: Package[]) {
+function buildJsonLd(
+  categories: { slug: string; name: string }[],
+  packages: Package[],
+) {
   return {
     "@context": "https://schema.org",
-    "@graph": CATEGORIES.flatMap((category) =>
+    "@graph": categories.flatMap((category) =>
       packages
         .filter((pkg) => pkg.kategori === category.slug)
         .map((pkg) => ({
@@ -61,12 +63,16 @@ function buildJsonLd(packages: Package[]) {
 }
 
 export default async function ServicesPage() {
-  const [cover, packages, addons] = await Promise.all([
+  const [cover, packages, addons, categories] = await Promise.all([
     getPublicPhotos().then((photos) => photos[0]),
     getPublicPackages(),
     getPublicAddOns(),
+    getPublicCategories(),
   ]);
-  const jsonLd = buildJsonLd(packages);
+  const serviceCategories = categories.filter((category) =>
+    packages.some((pkg) => pkg.kategori === category.slug),
+  );
+  const jsonLd = buildJsonLd(serviceCategories, packages);
 
   return (
     <>
@@ -86,9 +92,9 @@ export default async function ServicesPage() {
           crumbs={[{ label: "Beranda", href: "/" }, { label: "Layanan & Harga" }]}
         />
 
-        <SectionTabs />
+        <SectionTabs categories={serviceCategories} />
 
-        {CATEGORIES.map((category) => {
+        {serviceCategories.map((category) => {
           const categoryPackages = packages.filter((pkg) => pkg.kategori === category.slug);
           return (
             <section

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { requireScope, listCategories, listGalleries } from "@/lib/dashboard/queries";
+import { CATEGORIES } from "@/lib/categories";
 import { CONTENT_STATUS, categoryMeta } from "@/lib/dashboard/format";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/dashboard/ui";
 import { IconChevronLeft, IconImage } from "@/components/dashboard/icons";
@@ -17,6 +18,11 @@ export default async function PortfolioManagePage() {
     acc[gallery.kategori] = (acc[gallery.kategori] ?? 0) + 1;
     return acc;
   }, {});
+  const categoryOptions =
+    categories.length > 0
+      ? categories.map((category) => ({ slug: category.slug, name: category.nama }))
+      : CATEGORIES.map((category) => ({ slug: category.slug, name: category.name }));
+  const categoryNames = new Map(categories.map((category) => [category.slug, category.nama]));
 
   return (
     <div className="flex flex-col gap-5">
@@ -32,7 +38,7 @@ export default async function PortfolioManagePage() {
               <IconChevronLeft size={16} />
               Kembali
             </Link>
-            <NewGalleryButton canEdit={canEdit} />
+            <NewGalleryButton categories={categoryOptions} canEdit={canEdit} />
           </div>
         }
       />
@@ -55,7 +61,7 @@ export default async function PortfolioManagePage() {
             icon={<IconImage size={32} />}
             title="Belum ada galeri"
             description="Buat galeri pertama, lalu tambahkan fotonya dan pilih sampul untuk tab kategori."
-            action={<NewGalleryButton canEdit={canEdit} />}
+            action={<NewGalleryButton categories={categoryOptions} canEdit={canEdit} />}
           />
         </Card>
       ) : (
@@ -96,7 +102,7 @@ export default async function PortfolioManagePage() {
                     {gallery.judul}
                   </h2>
                   <p className="mt-1 text-[12px] text-(--dash-text-secondary)">
-                    {category.label} · {gallery._count.photos} foto
+                    {categoryNames.get(gallery.kategori) ?? category.label} · {gallery._count.photos} foto
                   </p>
                 </div>
               </Link>

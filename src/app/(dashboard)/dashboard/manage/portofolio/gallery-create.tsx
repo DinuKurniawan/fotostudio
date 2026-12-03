@@ -3,7 +3,6 @@
 import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createGallery } from "@/lib/dashboard/actions";
-import { CATEGORIES } from "@/lib/categories";
 import { IconPlus } from "@/components/dashboard/icons";
 import { Modal } from "@/components/dashboard/overlay";
 
@@ -14,7 +13,13 @@ const labelClass = "text-[13px] font-medium text-(--dash-text-secondary)";
 
 type State = { error: string | null };
 
-export function NewGalleryButton({ canEdit }: { canEdit: boolean }) {
+export function NewGalleryButton({
+  categories,
+  canEdit,
+}: {
+  categories: { slug: string; name: string }[];
+  canEdit: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const [state, action, pending] = useActionState<State, FormData>(async (_previous, formData) => {
@@ -65,7 +70,7 @@ export function NewGalleryButton({ canEdit }: { canEdit: boolean }) {
               <option value="" disabled>
                 Pilih kategori
               </option>
-              {CATEGORIES.map((category) => (
+              {categories.map((category) => (
                 <option key={category.slug} value={category.slug}>
                   {category.name}
                 </option>

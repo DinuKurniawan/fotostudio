@@ -98,7 +98,13 @@ export const CATEGORY_META: Record<string, { label: string; color: string; tint:
 };
 
 export function categoryMeta(key: string) {
-  return CATEGORY_META[key] ?? { label: key, color: "var(--dash-neutral)", tint: "var(--dash-neutral-bg)", initial: key.slice(0, 1).toUpperCase() };
+  const label =
+    key
+      .split("-")
+      .filter(Boolean)
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ") || key;
+  return CATEGORY_META[key] ?? { label, color: "var(--dash-neutral)", tint: "var(--dash-neutral-bg)", initial: key.slice(0, 1).toUpperCase() };
 }
 
 const rupiah = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });

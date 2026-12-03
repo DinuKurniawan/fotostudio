@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CATEGORIES } from "@/lib/categories";
+
+type Tab = { slug: string; name: string };
 
 /** Sticky anchor nav with scroll-spy. Links work without JS; the active
  *  underline is the only thing JS adds. */
-export function SectionTabs() {
-  const [active, setActive] = useState<string>(CATEGORIES[0].slug);
+export function SectionTabs({ categories }: { categories: Tab[] }) {
+  const [active, setActive] = useState<string>(categories[0]?.slug ?? "");
 
   useEffect(() => {
-    const sections = CATEGORIES.map((category) =>
-      document.getElementById(`kategori-${category.slug}`),
-    ).filter((el): el is HTMLElement => el !== null);
+    const sections = categories
+      .map((category) => document.getElementById(`kategori-${category.slug}`))
+      .filter((el): el is HTMLElement => el !== null);
 
     if (sections.length === 0) return;
 
@@ -27,7 +28,7 @@ export function SectionTabs() {
 
     sections.forEach((section) => observer.observe(section));
     return () => observer.disconnect();
-  }, []);
+  }, [categories]);
 
   return (
     <nav
@@ -35,7 +36,7 @@ export function SectionTabs() {
       className="sticky top-[68px] z-20 border-y border-(--pub-sand-200) bg-[rgba(251,250,248,0.94)] backdrop-blur-sm"
     >
       <ul className="mx-auto flex w-full max-w-[1200px] gap-6 overflow-x-auto px-6 md:px-10 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {CATEGORIES.map((category) => {
+        {categories.map((category) => {
           const isActive = category.slug === active;
           return (
             <li key={category.slug} className="shrink-0">

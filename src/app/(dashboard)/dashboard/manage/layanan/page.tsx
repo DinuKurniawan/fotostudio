@@ -2,7 +2,12 @@ import Link from "next/link";
 import { CATEGORIES } from "@/lib/categories";
 import { PageHeader } from "@/components/dashboard/ui";
 import { IconChevronLeft } from "@/components/dashboard/icons";
-import { listAddOnsForManage, listPackagesForManage, requireScope } from "@/lib/dashboard/queries";
+import {
+  listAddOnsForManage,
+  listCategories,
+  listPackagesForManage,
+  requireScope,
+} from "@/lib/dashboard/queries";
 import { PackageManager, type AddOnRow, type PackageRow } from "./package-manager";
 
 export const instant = false;
@@ -18,10 +23,15 @@ const jakartaDate = new Intl.DateTimeFormat("en-CA", {
 
 export default async function ServicesManagePage() {
   const user = await requireScope("manage");
-  const [packages, addons] = await Promise.all([
+  const [packages, addons, categories] = await Promise.all([
     listPackagesForManage(),
     listAddOnsForManage(),
+    listCategories(),
   ]);
+  const categoryOptions =
+    categories.length > 0
+      ? categories.map((category) => ({ slug: category.slug, name: category.nama }))
+      : CATEGORIES.map((category) => ({ slug: category.slug, name: category.name }));
 
   const rows: PackageRow[] = packages.map((pkg) => ({
     id: pkg.id,
@@ -63,7 +73,7 @@ export default async function ServicesManagePage() {
         }
       />
       <PackageManager
-        categories={CATEGORIES.map((category) => ({ slug: category.slug, name: category.name }))}
+        categories={categoryOptions}
         packages={rows}
         addons={addonRows}
         canEdit={user.role === "OWNER" || user.role === "EDITOR"}

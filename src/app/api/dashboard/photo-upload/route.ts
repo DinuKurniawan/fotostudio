@@ -4,7 +4,8 @@ import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSessionUser } from "@/lib/auth/session";
 import { getPublicUrl, r2, R2_BUCKET } from "@/lib/r2";
 import { rateLimit } from "@/lib/rate-limit";
-import { CATEGORY_SLUGS } from "@/lib/categories";
+import { prisma } from "@/lib/prisma";
+import { CATEGORY_SLUGS, CATEGORY_SLUG_RE } from "@/lib/categories";
 
 const MAX_BYTES = 15 * 1024 * 1024;
 
@@ -69,7 +70,12 @@ export async function POST(request: Request) {
   const kategori = String(form.get("kategori") ?? "");
   const isStudio = kategori === "studio";
   const isContent = kategori === "content";
-  if (!isStudio && !isContent && !(CATEGORY_SLUGS as readonly string[]).includes(kategori)) {
+  const isSeeded = (CATEGORY_SLUGS as readonly string[]).includes(kategori);
+  const isKnown =
+    isSeeded ||
+    (CATEGORY_SLUG_RE.test(kategori) &&
+      Boolean(await prisma.category.findUnique({ where: { slug: kategori }, select: { id: true } })));
+  if (!isStudio && !isContent && !isKnown) {
     return NextResponse.json({ ok: false, message: "Kategori tidak valid." }, { status: 422 });
   }
 

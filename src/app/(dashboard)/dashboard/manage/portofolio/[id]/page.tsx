@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getGallery, requireScope } from "@/lib/dashboard/queries";
+import { getGallery, listCategories, requireScope } from "@/lib/dashboard/queries";
+import { CATEGORIES } from "@/lib/categories";
 import { CONTENT_STATUS, categoryMeta } from "@/lib/dashboard/format";
 import { Badge, PageHeader } from "@/components/dashboard/ui";
 import { IconChevronLeft } from "@/components/dashboard/icons";
@@ -14,14 +15,21 @@ export default async function GalleryEditorPage({ params }: { params: Promise<{ 
   const gallery = await getGallery(id);
   if (!gallery) notFound();
 
+  const categories = await listCategories();
+  const categoryOptions =
+    categories.length > 0
+      ? categories.map((category) => ({ slug: category.slug, name: category.nama }))
+      : CATEGORIES.map((category) => ({ slug: category.slug, name: category.name }));
   const status = CONTENT_STATUS[gallery.status];
   const category = categoryMeta(gallery.kategori);
+  const categoryLabel =
+    categories.find((item) => item.slug === gallery.kategori)?.nama ?? category.label;
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
         title={gallery.judul}
-        description={`${category.label} · ${gallery.photos.length} foto`}
+        description={`${categoryLabel} · ${gallery.photos.length} foto`}
         breadcrumb={
           <Link href="/dashboard/manage/portofolio" className="hover:text-(--dash-ink) hover:underline hover:underline-offset-4">
             Portofolio
@@ -47,6 +55,7 @@ export default async function GalleryEditorPage({ params }: { params: Promise<{ 
         }
       />
       <GalleryEditor
+        categories={categoryOptions}
         gallery={{
           id: gallery.id,
           judul: gallery.judul,

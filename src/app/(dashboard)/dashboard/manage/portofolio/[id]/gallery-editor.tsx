@@ -12,7 +12,6 @@ import {
   updateGallery,
   updatePhoto,
 } from "@/lib/dashboard/actions";
-import { CATEGORIES } from "@/lib/categories";
 import { Badge, Card, EmptyState } from "@/components/dashboard/ui";
 import { IconArrowDown, IconArrowUp, IconCheck, IconClose, IconImage, IconPlus } from "@/components/dashboard/icons";
 import { Modal, toast } from "@/components/dashboard/overlay";
@@ -65,10 +64,12 @@ function imageSize(file: File): Promise<{ width: number; height: number }> {
 }
 
 export function GalleryEditor({
+  categories,
   gallery,
   photos,
   canEdit,
 }: {
+  categories: { slug: string; name: string }[];
   gallery: GalleryDetail;
   photos: GalleryPhoto[];
   canEdit: boolean;
@@ -327,7 +328,7 @@ export function GalleryEditor({
                 disabled={!canEdit}
                 className={inputClass}
               >
-                {CATEGORIES.map((category) => (
+                {categories.map((category) => (
                   <option key={category.slug} value={category.slug}>
                     {category.name}
                   </option>

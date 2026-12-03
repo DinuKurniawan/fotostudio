@@ -5,8 +5,8 @@ import { SiteHeader } from "@/components/public/site-header";
 import { SiteFooter } from "@/components/public/site-footer";
 import { BookingWizard } from "@/components/public/booking-wizard";
 import { BookingIntro } from "@/components/public/booking-intro";
-import { CATEGORY_SLUGS } from "@/lib/categories";
 import { isRoomId, type RoomId } from "@/lib/booking";
+import { getPublicCategories } from "@/lib/public/queries";
 import { listAddOns, listPackages } from "@/lib/packages-store";
 
 export const metadata: Metadata = {
@@ -63,13 +63,16 @@ export default function BookingPage({
 }
 
 async function BookingBody({ searchParams }: { searchParams: Promise<Search> }) {
-  const [params, packages, addons] = await Promise.all([
+  const [params, packages, addons, categories] = await Promise.all([
     searchParams,
     listPackages(),
     listAddOns(),
+    getPublicCategories(),
   ]);
   const paket = params.paket && packages.some((pkg) => pkg.id === params.paket) ? params.paket : undefined;
-  const layanan = CATEGORY_SLUGS.find((slug) => slug === params.layanan);
+  const layanan = categories.some((category) => category.slug === params.layanan)
+    ? params.layanan
+    : undefined;
   const ruang: RoomId | undefined = params.ruang && isRoomId(params.ruang) ? params.ruang : undefined;
 
   return (
@@ -78,6 +81,7 @@ async function BookingBody({ searchParams }: { searchParams: Promise<Search> }) 
       <BookingWizard
         packages={packages}
         addons={addons}
+        categories={categories.map((category) => ({ slug: category.slug, name: category.name }))}
         initialPaket={paket}
         initialLayanan={layanan}
         initialRuang={ruang}

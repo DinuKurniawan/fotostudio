@@ -2,7 +2,7 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { CATEGORIES, CATEGORY_SLUGS, categoryOf, type Category } from "@/lib/categories";
+import { CATEGORIES, CATEGORY_SLUG_RE, type Category } from "@/lib/categories";
 import { listAddOns, listPackages } from "@/lib/packages-store";
 import { STUDIO_KEY, parseStudioData, type StudioData } from "@/lib/studio";
 import type { AddOn, Package } from "@/lib/packages";
@@ -50,35 +50,42 @@ function jakartaDate(value: Date): string {
 
 export type PublicCategory = Category & { urutan: number; tampil: boolean };
 
-/** Portfolio categories: DB copy when present, static defaults otherwise, so a
- *  fresh database (or a failed seed) still renders the five fixed tabs. */
+/** Portfolio categories: all rows added from the dashboard, with the seeded
+ *  defaults kept as fallbacks so a fresh database still renders five tabs. */
 export async function getPublicCategories(): Promise<PublicCategory[]> {
   "use cache";
   cacheLife("minutes");
   cacheTag(TAG);
 
   const rows = await prisma.category.findMany({
-    orderBy: { urutan: "asc" },
+    orderBy: [{ urutan: "asc" }, { slug: "asc" }],
     select: { slug: true, nama: true, tab: true, eyebrow: true, deskripsi: true, urutan: true, tampil: true },
   });
-  const bySlug = new Map(
-    rows
-      .filter((row) => (CATEGORY_SLUGS as readonly string[]).includes(row.slug))
-      .map((row) => [row.slug as Category["slug"], row] as const),
-  );
+  const bySlug = new Set(rows.map((row) => row.slug));
+  const fallbacks: PublicCategory[] = CATEGORIES.filter(
+    (category) => !bySlug.has(category.slug),
+  ).map((category, index) => ({
+    slug: category.slug,
+    name: category.name,
+    tab: category.tab,
+    eyebrow: category.eyebrow,
+    description: category.description,
+    urutan: index,
+    tampil: true,
+  }));
 
-  return CATEGORIES.map((fallback, index) => {
-    const row = bySlug.get(fallback.slug);
-    return {
-      slug: fallback.slug,
-      name: row?.nama ?? fallback.name,
-      tab: row?.tab ?? fallback.tab,
-      eyebrow: row?.eyebrow ?? fallback.eyebrow,
-      description: row?.deskripsi ?? fallback.description,
-      urutan: row?.urutan ?? index,
-      tampil: row?.tampil ?? true,
-    };
-  }).sort((a, b) => a.urutan - b.urutan);
+  return [
+    ...rows.map((row) => ({
+      slug: row.slug,
+      name: row.nama,
+      tab: row.tab,
+      eyebrow: row.eyebrow,
+      description: row.deskripsi,
+      urutan: row.urutan,
+      tampil: row.tampil,
+    })),
+    ...fallbacks,
+  ].sort((a, b) => a.urutan - b.urutan || a.slug.localeCompare(b.slug));
 }
 
 /** Price catalog for /layanan, the home teaser and category pages. */
@@ -135,14 +142,14 @@ export async function getPublicCategoryCovers(): Promise<
 
   const covers: Partial<Record<Category["slug"], PublicCategoryCover>> = {};
   for (const gallery of galleries) {
-    const category = categoryOf(gallery.kategori);
+    const slug = gallery.kategori.trim();
     const src = gallery.sampul?.trim();
-    if (!category || !src || covers[category.slug]) continue;
+    if (!CATEGORY_SLUG_RE.test(slug) || !src || covers[slug]) continue;
     // Legacy rows can point at a cover that is no longer one of the photos;
     // skip those so the hero falls back instead of rendering a broken image.
     const coverPhoto = gallery.photos.find((photo) => photo.src === src);
     if (!coverPhoto) continue;
-    covers[category.slug] = { src, alt: coverPhoto.alt.trim() || gallery.judul };
+    covers[slug] = { src, alt: coverPhoto.alt.trim() || gallery.judul };
   }
   return covers;
 }
@@ -166,15 +173,15 @@ export async function getPublicPhotos(): Promise<Photo[]> {
 
   const photos: Photo[] = [];
   for (const gallery of galleries) {
-    const category = categoryOf(gallery.kategori);
-    if (!category) continue;
+    const kategori = gallery.kategori.trim();
+    if (!CATEGORY_SLUG_RE.test(kategori)) continue;
     for (const photo of gallery.photos) {
       const src = photo.src.trim();
       const alt = photo.alt.trim();
       if (!src || !alt) continue;
       photos.push({
         id: photo.id,
-        kategori: category.slug,
+        kategori,
         src,
         alt,
         caption: photo.caption?.trim() ?? "",

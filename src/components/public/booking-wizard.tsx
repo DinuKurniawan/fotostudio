@@ -10,7 +10,6 @@ import {
   readBookingSelection,
   writeBookingDraft,
 } from "@/lib/public-storage";
-import { CATEGORIES } from "@/lib/categories";
 import { whatsappLink } from "@/lib/site-config";
 import { CalendarSlotPicker } from "./calendar-slot-picker";
 import { Turnstile } from "./turnstile";
@@ -50,12 +49,14 @@ function roomName(id: string) {
 export function BookingWizard({
   packages,
   addons,
+  categories,
   initialPaket,
   initialLayanan,
   initialRuang,
 }: {
   packages: Package[];
   addons: AddOn[];
+  categories: { slug: string; name: string }[];
   initialPaket?: string;
   initialLayanan?: string;
   initialRuang?: RoomId;
@@ -185,13 +186,15 @@ export function BookingWizard({
 
   const groups = useMemo(() => {
     const allowed = initialLayanan
-      ? CATEGORIES.filter((category) => category.slug === initialLayanan)
-      : CATEGORIES;
-    return allowed.map((category) => ({
-      category,
-      packages: packages.filter((entry) => entry.kategori === category.slug),
-    }));
-  }, [initialLayanan, packages]);
+      ? categories.filter((category) => category.slug === initialLayanan)
+      : categories;
+    return allowed
+      .map((category) => ({
+        category,
+        packages: packages.filter((entry) => entry.kategori === category.slug),
+      }))
+      .filter((group) => group.packages.length > 0);
+  }, [categories, initialLayanan, packages]);
 
   function toggleAddon(id: string) {
     setAddonIds((current) =>

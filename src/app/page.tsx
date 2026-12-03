@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { CATEGORIES } from "@/lib/categories";
 import { formatRupiah } from "@/lib/packages";
-import { getApprovedReviews, getPublicPackages, getPublicPhotos } from "@/lib/public/queries";
+import { getPublicCategories, getApprovedReviews, getPublicPackages, getPublicPhotos } from "@/lib/public/queries";
 import { getPublicHome, getPublicSiteProfile } from "@/lib/content-store";
 import { siteConfig } from "@/lib/site-config";
 import { RevealOnScroll } from "@/components/public/reveal-on-scroll";
@@ -41,21 +40,25 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [content, profile, photos, reviews, packages] = await Promise.all([
+  const [content, profile, photos, reviews, packages, categories] = await Promise.all([
     getPublicHome(),
     getPublicSiteProfile(),
     getPublicPhotos(),
     getApprovedReviews(),
     getPublicPackages(),
+    getPublicCategories(),
   ]);
   const { hero, valueProps, finalCta } = content;
 
   /** Wedding cover for structured data; the hero keeps its own art-directed frame. */
   const heroPhoto = photos.find((photo) => photo.kategori === "wedding");
-  const featured = CATEGORIES.map((category) => ({
-    category,
-    photos: photos.filter((photo) => photo.kategori === category.slug),
-  })).filter((item) => item.photos.length > 0);
+  const featured = categories
+    .filter((category) => category.tampil)
+    .map((category) => ({
+      category,
+      photos: photos.filter((photo) => photo.kategori === category.slug),
+    }))
+    .filter((item) => item.photos.length > 0);
 
   const picked = reviews.filter((review) => review.tampilDiHome);
   const homeReviews = (picked.length > 0 ? picked : reviews).slice(0, 4);

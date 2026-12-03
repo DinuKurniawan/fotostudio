@@ -1,6 +1,10 @@
+/** Seeded defaults. Categories added from the dashboard live in the Category
+ *  table and may use any slug that matches CATEGORY_SLUG_RE. */
 export const CATEGORY_SLUGS = ["wedding", "graduation", "family", "product", "studio"] as const;
 
-export type CategorySlug = (typeof CATEGORY_SLUGS)[number];
+export const CATEGORY_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export type CategorySlug = string;
 
 export type Category = {
   slug: CategorySlug;

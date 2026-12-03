@@ -1,4 +1,4 @@
-import { categoryOf, type CategorySlug } from "@/lib/categories";
+import { CATEGORY_SLUG_RE, type CategorySlug } from "@/lib/categories";
 
 /** Catalog shapes are safe on client and server; DB access lives in
  *  packages-store.ts (server-only) so the dashboard and API can keep prices
@@ -25,9 +25,8 @@ export type Package = {
 export type AddOn = { id: string; nama: string; harga: number; keterangan: string };
 
 export function assertCategory(slug: string): CategorySlug {
-  const category = categoryOf(slug);
-  if (!category) throw new Error(`Kategori tidak dikenal: ${slug}`);
-  return category.slug;
+  if (!CATEGORY_SLUG_RE.test(slug)) throw new Error(`Kategori tidak dikenal: ${slug}`);
+  return slug;
 }
 
 const rupiah = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });

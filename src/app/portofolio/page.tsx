@@ -8,7 +8,6 @@ import { CategoryTabs } from "@/components/public/category-tabs";
 import { ResumeCategory } from "@/components/public/resume-category";
 import { PhotoGallery } from "@/components/public/photo-gallery";
 import { EmptyState } from "@/components/public/empty-state";
-import { categoryOf } from "@/lib/categories";
 import { siteConfig } from "@/lib/site-config";
 import {
   getPublicCategories,
@@ -112,7 +111,9 @@ async function PortfolioResults({
    *  not already choose a filter, so shared links stay authoritative. */
   const remembered =
     slug === undefined ? (await cookies()).get(PORTFOLIO_CATEGORY_COOKIE)?.value : undefined;
-  const active = categoryOf(slug ?? remembered ?? "")?.slug;
+  const active = categories.some((category) => category.slug === (slug ?? remembered))
+    ? (slug ?? remembered ?? undefined)
+    : undefined;
   const filtered = active ? photos.filter((photo) => photo.kategori === active) : photos;
   const total = filtered.length;
   const label = active
