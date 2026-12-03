@@ -37,7 +37,7 @@ const r2Ready = Boolean(
     process.env.R2_PUBLIC_URL,
 );
 
-/** Gallery uploads: OWNER/EDITOR only, image bytes checked, key generated here. */
+/** Gallery and studio uploads: OWNER/EDITOR only, image bytes checked, key generated here. */
 export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ ok: false, message: "Sesi berakhir. Masuk ulang." }, { status: 401 });
@@ -67,7 +67,8 @@ export async function POST(request: Request) {
   }
 
   const kategori = String(form.get("kategori") ?? "");
-  if (!(CATEGORY_SLUGS as readonly string[]).includes(kategori)) {
+  const isStudio = kategori === "studio";
+  if (!isStudio && !(CATEGORY_SLUGS as readonly string[]).includes(kategori)) {
     return NextResponse.json({ ok: false, message: "Kategori tidak valid." }, { status: 422 });
   }
 
@@ -81,7 +82,9 @@ export async function POST(request: Request) {
   }
 
   const type = IMAGE_TYPES[kind];
-  const key = `portfolio/${kategori}/${randomUUID()}.${type.ext}`;
+  const key = isStudio
+    ? `studio/${randomUUID()}.${type.ext}`
+    : `portfolio/${kategori}/${randomUUID()}.${type.ext}`;
   await r2.send(
     new PutObjectCommand({
       Bucket: R2_BUCKET,

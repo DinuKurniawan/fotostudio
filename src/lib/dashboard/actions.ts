@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -17,6 +18,22 @@ import {
 import { BOOKING_CONFIG, ROOMS, occupiedStarts } from "@/lib/booking";
 import { notifyStudio } from "@/lib/notify";
 import { jakartaToday } from "./format";
+import {
+  STUDIO_KINDS,
+  STUDIO_KIND_LABEL,
+  addStudioEntry,
+  normaliseStudioPhoto,
+  removeStudioEntry,
+  reorderStudioEntry,
+  replaceStudioEntry,
+  studioEquipmentSchema,
+  studioPropSchema,
+  studioRoomSchema,
+  studioSetSchema,
+  type StudioItem,
+  type StudioKind,
+} from "@/lib/studio";
+import { mutateStudioData } from "@/lib/studio-store";
 import type { BookingStatus, PaymentMethod } from "@/generated/prisma/enums";
 
 /** Server actions for the dashboard. Each one re-reads the session, because a
@@ -1000,4 +1017,129 @@ export async function deleteAddOn(formData: FormData) {
   await prisma.addOn.delete({ where: { id: row.id } });
   await log("Hapus add-on", "AddOn", row.id);
   revalidateCatalog();
+}
+
+/* ------------------------------------------------------------------ */
+/* Studio & fasilitas                                                  */
+/* ------------------------------------------------------------------ */
+
+function studioKind(formData: FormData): StudioKind {
+  const value = String(formData.get("kind") ?? "");
+  if (!(STUDIO_KINDS as readonly string[]).includes(value)) throw new Error("Jenis konten tidak valid");
+  return value as StudioKind;
+}
+
+function parseStudioItem(kind: StudioKind, formData: FormData, itemId: string, itemUrutan: number): StudioItem {
+  const common = {
+    id: itemId,
+    urutan: itemUrutan,
+    tampil: formData.get("tampil") === "on",
+    nama: String(formData.get("nama") ?? ""),
+    foto: normaliseStudioPhoto(String(formData.get("foto") ?? "")),
+  };
+
+  let candidate: unknown;
+  switch (kind) {
+    case "ruang":
+      candidate = {
+        ...common,
+        deskripsi: String(formData.get("deskripsi") ?? ""),
+        ukuran: String(formData.get("ukuran") ?? ""),
+        kapasitas: Number(formData.get("kapasitas") ?? 0),
+        jam: String(formData.get("jam") ?? ""),
+        dapatDipesan: formData.get("dapatDipesan") === "on",
+      };
+      break;
+    case "tema":
+      candidate = {
+        ...common,
+        deskripsi: String(formData.get("deskripsi") ?? ""),
+        tag: String(formData.get("tag") ?? ""),
+      };
+      break;
+    case "properti":
+      candidate = {
+        ...common,
+        tag: String(formData.get("tag") ?? ""),
+        jumlah: Number(formData.get("jumlah") ?? 0),
+      };
+      break;
+    case "peralatan":
+      candidate = {
+        ...common,
+        keterangan: String(formData.get("keterangan") ?? ""),
+        jumlah: Number(formData.get("jumlah") ?? 0),
+        tersedia: formData.get("tersedia") === "on",
+      };
+      break;
+  }
+
+  const schema =
+    kind === "ruang"
+      ? studioRoomSchema
+      : kind === "tema"
+        ? studioSetSchema
+        : kind === "properti"
+          ? studioPropSchema
+          : studioEquipmentSchema;
+  const parsed = schema.safeParse(candidate);
+  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Data studio tidak valid");
+  return parsed.data as StudioItem;
+}
+
+function revalidateStudio() {
+  updateTag("public-content");
+  revalidatePath("/studio");
+  revalidatePath("/dashboard/manage/studio");
+}
+
+export async function createStudioItem(formData: FormData) {
+  await requireContentEditor();
+  const kind = studioKind(formData);
+  const item = parseStudioItem(kind, formData, randomUUID(), 0);
+
+  await mutateStudioData((current) => addStudioEntry(current, kind, item));
+
+  await log(`Tambah ${STUDIO_KIND_LABEL[kind].toLowerCase()}`, "Studio", item.id);
+  revalidateStudio();
+}
+
+export async function updateStudioItem(formData: FormData) {
+  await requireContentEditor();
+  const kind = studioKind(formData);
+  const id = String(formData.get("id") ?? "");
+  const item = parseStudioItem(kind, formData, id, 0);
+
+  await mutateStudioData((current) => replaceStudioEntry(current, kind, item));
+
+  await log(`Perbarui ${STUDIO_KIND_LABEL[kind].toLowerCase()}`, "Studio", id);
+  revalidateStudio();
+}
+
+export async function deleteStudioItem(formData: FormData) {
+  await requireContentEditor();
+  const kind = studioKind(formData);
+  const id = String(formData.get("id") ?? "");
+  let removed = false;
+
+  await mutateStudioData((current) => {
+    const next = removeStudioEntry(current, kind, id);
+    removed = next !== current;
+    return next;
+  });
+
+  if (!removed) return;
+  await log(`Hapus ${STUDIO_KIND_LABEL[kind].toLowerCase()}`, "Studio", id);
+  revalidateStudio();
+}
+
+export async function moveStudioItem(formData: FormData) {
+  await requireContentEditor();
+  const kind = studioKind(formData);
+  const id = String(formData.get("id") ?? "");
+  const direction = String(formData.get("arah") ?? "") === "naik" ? -1 : 1;
+
+  await mutateStudioData((current) => reorderStudioEntry(current, kind, id, direction));
+
+  revalidateStudio();
 }

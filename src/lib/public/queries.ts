@@ -4,6 +4,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { CATEGORIES, CATEGORY_SLUGS, categoryOf, type Category } from "@/lib/categories";
 import { listAddOns, listPackages } from "@/lib/packages-store";
+import { STUDIO_KEY, parseStudioData, type StudioData } from "@/lib/studio";
 import type { AddOn, Package } from "@/lib/packages";
 import type { Photo } from "@/lib/photos";
 import type { Block, Post } from "@/lib/posts";
@@ -95,6 +96,20 @@ export async function getPublicAddOns(): Promise<AddOn[]> {
   cacheTag(TAG);
 
   return listAddOns();
+}
+
+/** Rooms, sets, props, and equipment edited from Manage → Studio. An empty or
+ *  malformed settings row renders the honest empty state on /studio. */
+export async function getPublicStudio(): Promise<StudioData> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(TAG);
+
+  const row = await prisma.siteSetting.findUnique({
+    where: { key: STUDIO_KEY },
+    select: { value: true },
+  });
+  return parseStudioData(row?.value);
 }
 
 export type PublicCategoryCover = { src: string; alt: string };/** Cover chosen in the dashboard for the newest published gallery per category.
