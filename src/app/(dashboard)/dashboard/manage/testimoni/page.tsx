@@ -1,54 +1,57 @@
-import { requireScope, listTestimonials } from "@/lib/dashboard/queries";
-import { REVIEW_STATUS, formatDate } from "@/lib/dashboard/format";
-import { Badge, Card, EmptyState, PageHeader } from "@/components/dashboard/ui";
-import { IconStar } from "@/components/dashboard/icons";
-import { ModerationButtons } from "./buttons";
+import Link from "next/link";
+import { requireScope, listBrands, listTestimonials } from "@/lib/dashboard/queries";
+import { PageHeader } from "@/components/dashboard/ui";
+import { IconChevronLeft } from "@/components/dashboard/icons";
+import { TestimonialManager, type BrandRow, type TestimonialRow } from "./testimonial-manager";
 
 export const instant = false;
 
 export default async function TestimonialsManagePage() {
   const user = await requireScope("manage");
-  const canModerate = user.role !== "STAFF";
-  const testimonials = await listTestimonials();
+  const [testimonials, brands] = await Promise.all([listTestimonials(), listBrands()]);
+  const canEdit = user.role !== "STAFF";
+
+  const rows: TestimonialRow[] = testimonials.map((review) => ({
+    id: review.id,
+    nama: review.nama,
+    sesi: review.sesi,
+    kutipan: review.kutipan,
+    rating: review.rating,
+    status: review.status,
+    tampilDiHome: review.tampilDiHome,
+    createdAt: review.createdAt.toISOString(),
+  }));
+
+  const brandRows: BrandRow[] = brands.map((brand) => ({
+    id: brand.id,
+    nama: brand.nama,
+    sektor: brand.sektor ?? "",
+    logoUrl: brand.logoUrl,
+    studiKasus: brand.studiKasus ?? "",
+    hasil: brand.hasil ?? "",
+  }));
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title="Testimoni" description="Ulasan masuk sebagai Pending sampai diperiksa." />
-      {testimonials.length === 0 ? (
-        <Card>
-          <EmptyState icon={<IconStar size={32} />} title="Belum ada ulasan" description="Ulasan dari halaman Testimoni situs akan muncul di sini untuk dimoderasi." />
-        </Card>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {testimonials.map((review) => {
-            const status = REVIEW_STATUS[review.status];
-            return (
-              <li key={review.id} className="rounded-(--dash-radius-card) border border-(--dash-border) bg-(--dash-surface) p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[15px] font-medium text-(--dash-ink)">{review.nama}</p>
-                    <p className="text-[12px] text-(--dash-text-secondary)">
-                      {review.sesi} · {formatDate(review.createdAt)} · {review.rating} bintang
-                    </p>
-                  </div>
-                  <Badge tone={status.tone}>{status.label}</Badge>
-                </div>
-                <p className="mt-3 text-[14px] leading-6 text-(--dash-ink)">“{review.kutipan}”</p>
-                {canModerate ? (
-                  <div className="mt-4">
-                    <ModerationButtons
-                      id={review.id}
-                      nama={review.nama}
-                      status={review.status}
-                      tampilDiHome={review.tampilDiHome}
-                    />
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <PageHeader
+        title="Testimoni & Klien Brand"
+        description="Moderasi ulasan masuk, tulis testimoni manual, dan kelola logo klien."
+        actions={
+          <Link
+            href="/dashboard/manage"
+            className="inline-flex h-11 items-center gap-1.5 rounded-(--dash-radius-pill) border border-(--dash-border) px-4 text-[14px] font-medium text-(--dash-ink)"
+          >
+            <IconChevronLeft size={16} />
+            Kembali
+          </Link>
+        }
+      />
+      <TestimonialManager
+        testimonials={rows}
+        brands={brandRows}
+        canEdit={canEdit}
+        canModerate={canEdit}
+      />
     </div>
   );
 }

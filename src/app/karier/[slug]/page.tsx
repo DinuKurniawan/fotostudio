@@ -10,6 +10,7 @@ import { ApplyForm } from "@/components/public/apply-form";
 import { ArrowRight } from "@/components/public/icons";
 import { formatClosing, isJobOpen, type Job } from "@/lib/jobs";
 import { getPublicJobs } from "@/lib/public/queries";
+import { getPublicSiteProfile } from "@/lib/content-store";
 import { siteConfig } from "@/lib/site-config";
 
 type Params = { slug: string };
@@ -80,6 +81,7 @@ export default async function JobPage({ params }: { params: Promise<Params> }) {
  *  into the prerendered page. */
 async function JobBody({ job }: { job: Job }) {
   await connection();
+  const profile = await getPublicSiteProfile();
   const open = isJobOpen(job);
   const employmentType = EMPLOYMENT[job.tipe];
 
@@ -94,17 +96,17 @@ async function JobBody({ job }: { job: Job }) {
         ...(employmentType ? { employmentType } : {}),
         hiringOrganization: {
           "@type": "Organization",
-          name: siteConfig.name,
-          sameAs: siteConfig.url,
+          name: profile.name,
+          sameAs: profile.url,
         },
         jobLocation: {
           "@type": "Place",
           address: {
             "@type": "PostalAddress",
-            streetAddress: siteConfig.address.street,
-            addressLocality: siteConfig.address.locality,
-            postalCode: siteConfig.address.postalCode,
-            addressCountry: siteConfig.address.country,
+            streetAddress: profile.address.street,
+            addressLocality: profile.address.locality,
+            postalCode: profile.address.postalCode,
+            addressCountry: profile.address.country,
           },
         },
         applicantLocationRequirements: { "@type": "Country", name: "Indonesia" },
@@ -130,10 +132,10 @@ async function JobBody({ job }: { job: Job }) {
               Lowongan ini ditutup pada {formatClosing(job.ditutup)}. Formulir lamaran
               dinonaktifkan, tetapi kamu tetap boleh mengirim portofolio spontan ke{" "}
               <a
-                href={`mailto:${siteConfig.email}`}
+                href={`mailto:${profile.email}`}
                 className="text-(--pub-copper-700) underline underline-offset-4"
               >
-                {siteConfig.email}
+                {profile.email}
               </a>
               .
             </aside>

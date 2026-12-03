@@ -5,7 +5,7 @@ import { SiteHeader } from "@/components/public/site-header";
 import { SiteFooter } from "@/components/public/site-footer";
 import { CtaBand } from "@/components/public/cta-band";
 import { ArrowRight, Heart, Sparkle, Shield, Users2, Award } from "@/components/public/icons";
-import { ABOUT } from "@/lib/about";
+import { getPublicAbout, getPublicSiteProfile } from "@/lib/content-store";
 import { siteConfig } from "@/lib/site-config";
 
 const VALUE_ICONS = {
@@ -30,24 +30,25 @@ export const metadata: Metadata = {
   },
 };
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "Organization",
-  "@id": `${siteConfig.url}/#organization`,
-  name: siteConfig.name,
-  url: siteConfig.url,
-  logo: `${siteConfig.url}/favicon.ico`,
-  description: siteConfig.description,
-  address: {
-    "@type": "PostalAddress",
-    streetAddress: siteConfig.address.street,
-    addressLocality: siteConfig.address.locality,
-    postalCode: siteConfig.address.postalCode,
-    addressCountry: siteConfig.address.country,
-  },
-};
+export default async function AboutPage() {
+  const [content, profile] = await Promise.all([getPublicAbout(), getPublicSiteProfile()]);
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": `${profile.url}/#organization`,
+    name: profile.name,
+    url: profile.url,
+    logo: `${profile.url}/favicon.ico`,
+    description: profile.description,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: profile.address.street,
+      addressLocality: profile.address.locality,
+      postalCode: profile.address.postalCode,
+      addressCountry: profile.address.country,
+    },
+  };
 
-export default function AboutPage() {
   return (
     <>
       <SiteHeader active="/tentang-kami" />
@@ -58,10 +59,10 @@ export default function AboutPage() {
         />
 
         <PageHero
-          eyebrow="Tentang Kami"
-          title="Studio kecil, standar yang dijaga"
-          description="Kami bukan studio besar dengan puluhan fotografer. Justru karena kecil, setiap sesi ditangani orang yang sama dari awal sampai file dikirim."
-          meta={`${siteConfig.address.street} · ${siteConfig.address.locality}`}
+          eyebrow={content.hero.eyebrow}
+          title={content.hero.title}
+          description={content.hero.description}
+          meta={`${profile.address.street} \u00b7 ${profile.address.locality}`}
           crumbs={[{ label: "Beranda", href: "/" }, { label: "Tentang Kami" }]}
         />
 
@@ -76,7 +77,7 @@ export default function AboutPage() {
                 Visi
               </h2>
               <p className="mt-5 font-display text-[clamp(22px,2.6vw,30px)] leading-[1.35] text-(--pub-text-on-light)">
-                {ABOUT.visi}
+                {content.visi}
               </p>
             </article>
 
@@ -85,7 +86,7 @@ export default function AboutPage() {
                 Misi
               </h2>
               <ul className="mt-5 flex flex-col gap-3">
-                {ABOUT.misi.map((item) => (
+                {content.misi.map((item) => (
                   <li
                     key={item}
                     className="flex gap-3 text-sm leading-[1.6] text-(--pub-text-on-light-muted)"
@@ -111,7 +112,7 @@ export default function AboutPage() {
               Nilai yang kami pegang
             </h2>
             <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {ABOUT.nilai.map((nilai) => {
+              {content.nilai.map((nilai) => {
                 const Icon = VALUE_ICONS[nilai.icon] ?? Sparkle;
                 return (
                   <li key={nilai.nama} className="border-t border-(--pub-sand-200) pt-6">
@@ -134,17 +135,16 @@ export default function AboutPage() {
           <div className="mx-auto grid w-full max-w-[1200px] gap-10 px-6 md:grid-cols-2 md:items-center md:px-10">
             <div>
               <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-(--pub-copper-700)">
-                Studio
+                {content.lokasi.eyebrow}
               </p>
               <h2
                 id="lokasi-title"
                 className="mt-3 font-display text-[clamp(28px,3.5vw,44px)] leading-[1.12]"
               >
-                Mampir sebelum <span className="font-script text-(--pub-copper-500)">memesan</span>
+                {content.lokasi.title}
               </h2>
               <p className="mt-4 max-w-[52ch] text-[15px] leading-[1.65] text-(--pub-text-on-light-muted)">
-                Lihat ruang, properti, dan pencahayaan langsung. Konsultasi awal tanpa biaya dan
-                tanpa kewajiban memesan di hari yang sama.
+                {content.lokasi.description}
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <Link
@@ -169,8 +169,8 @@ export default function AboutPage() {
                   Alamat
                 </dt>
                 <dd className="mt-1 text-sm leading-[1.6] text-(--pub-text-on-light)">
-                  {siteConfig.address.street}, {siteConfig.address.locality}{" "}
-                  {siteConfig.address.postalCode}
+                  {profile.address.street}, {profile.address.locality}{" "}
+                  {profile.address.postalCode}
                 </dd>
               </div>
               <div>
@@ -178,14 +178,14 @@ export default function AboutPage() {
                   WhatsApp
                 </dt>
                 <dd className="mt-1 text-sm text-(--pub-text-on-light)">
-                  {siteConfig.whatsappDisplay}
+                  {profile.whatsappDisplay}
                 </dd>
               </div>
               <div>
                 <dt className="text-[11px] uppercase tracking-[0.1em] text-(--pub-text-on-light-muted)">
                   Email
                 </dt>
-                <dd className="mt-1 text-sm text-(--pub-text-on-light)">{siteConfig.email}</dd>
+                <dd className="mt-1 text-sm text-(--pub-text-on-light)">{profile.email}</dd>
               </div>
             </dl>
           </div>

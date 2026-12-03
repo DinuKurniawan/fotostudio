@@ -5,8 +5,8 @@ import { SiteHeader } from "@/components/public/site-header";
 import { SiteFooter } from "@/components/public/site-footer";
 import { FaqSearch } from "@/components/public/faq-search";
 import { ArrowRight, Mail } from "@/components/public/icons";
-import { FAQ, FAQ_ITEMS } from "@/lib/faq";
-import { siteConfig, whatsappLink } from "@/lib/site-config";
+import { getPublicFaq, getPublicSiteProfile } from "@/lib/content-store";
+import { siteConfig, whatsappLinkFor } from "@/lib/site-config";
 
 export const metadata: Metadata = {
   title: "FAQ — Lenscraft Photography",
@@ -21,17 +21,23 @@ export const metadata: Metadata = {
   },
 };
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  mainEntity: FAQ_ITEMS.map((item) => ({
-    "@type": "Question",
-    name: item.tanya,
-    acceptedAnswer: { "@type": "Answer", text: item.jawab },
-  })),
-};
+export default async function FaqPage() {
+  const [content, profile] = await Promise.all([getPublicFaq(), getPublicSiteProfile()]);
+  const groups = content
+    .map((group) => ({ ...group, items: group.items.filter((item) => item.tampil) }))
+    .filter((group) => group.items.length > 0);
+  const items = groups.flatMap((group) => group.items);
 
-export default function FaqPage() {
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((item) => ({
+      "@type": "Question",
+      name: item.tanya,
+      acceptedAnswer: { "@type": "Answer", text: item.jawab },
+    })),
+  };
+
   return (
     <>
       <SiteHeader />
@@ -50,7 +56,7 @@ export default function FaqPage() {
 
         <section className="bg-(--pub-sand-50) py-14 md:py-20">
           <div className="mx-auto w-full max-w-[900px] px-6 md:px-10">
-            <FaqSearch groups={FAQ} />
+            <FaqSearch groups={groups} />
           </div>
         </section>
 
@@ -66,7 +72,7 @@ export default function FaqPage() {
             </div>
             <div className="flex flex-wrap gap-3">
               <a
-                href={whatsappLink("Halo Lenscraft, saya punya pertanyaan yang belum ada di FAQ.")}
+                href={whatsappLinkFor(profile.whatsapp, "Halo, saya punya pertanyaan yang belum ada di FAQ.")}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex h-12 items-center gap-3 rounded-[2px] bg-(--pub-ink-900) px-6 text-[11px] font-medium uppercase tracking-[0.12em] text-white transition-colors hover:bg-(--pub-ink-800)"
@@ -94,8 +100,8 @@ export default function FaqPage() {
                 Syarat & Ketentuan
               </Link>
               . Bila ada perbedaan, dokumen Syarat & Ketentuan yang berlaku. Hubungi{" "}
-              <a href={`mailto:${siteConfig.email}`} className="text-(--pub-copper-700) underline underline-offset-4">
-                {siteConfig.email}
+              <a href={`mailto:${profile.email}`} className="text-(--pub-copper-700) underline underline-offset-4">
+                {profile.email}
               </a>{" "}
               untuk klarifikasi.
             </p>

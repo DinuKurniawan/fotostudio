@@ -1,20 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { siteConfig } from "@/lib/site-config";
 import { MapPin, ArrowRight } from "./icons";
 
 /** Google Maps is a third party: nothing loads until the visitor asks for it,
  *  which keeps the page fast and avoids handing Google a hit on page view. */
-export function MapEmbed() {
+export function MapEmbed({ query }: { query: string }) {
   const [loaded, setLoaded] = useState(false);
 
   return (
     <div className="overflow-hidden rounded-[2px] border border-(--pub-sand-200)">
       {loaded ? (
         <iframe
-          title="Peta lokasi Lenscraft Photography"
-          src={`https://www.google.com/maps?q=${siteConfig.maps.query}&output=embed`}
+          title="Peta lokasi studio"
+          src={`https://www.google.com/maps?q=${query}&output=embed`}
           loading="lazy"
           referrerPolicy="no-referrer-when-downgrade"
           className="h-[320px] w-full border-0 md:h-[420px]"

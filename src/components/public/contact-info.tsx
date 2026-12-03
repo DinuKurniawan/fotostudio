@@ -1,22 +1,34 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { openStatus, siteConfig, whatsappLink } from "@/lib/site-config";
+import { openStatusFor, whatsappLinkFor, type OpeningHour } from "@/lib/site-config";
 import { Mail, MapPin, Phone, Clock, ArrowRight } from "./icons";
 
-type Props = { hours: readonly { day: number; label: string; open: string; close: string }[] };
+type ContactProfile = {
+  email: string;
+  whatsapp: string;
+  whatsappDisplay: string;
+  address: { street: string; locality: string; postalCode: string; countryName: string };
+  maps: { directions: string };
+  socials: { label: string; href: string }[];
+};
+
+type Props = {
+  hours: readonly OpeningHour[];
+  profile: ContactProfile;
+};
 
 /** Opening badge is computed in the browser so a static page can't show a
  *  stale "Buka sekarang" from build time. */
-function OpenBadge() {
+function OpenBadge({ hours }: { hours: readonly OpeningHour[] }) {
   const [status, setStatus] = useState<{ open: boolean; text: string } | null>(null);
 
   useEffect(() => {
-    const update = () => setStatus(openStatus());
+    const update = () => setStatus(openStatusFor(hours));
     update();
     const id = window.setInterval(update, 60_000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [hours]);
 
   if (!status) return null;
 
@@ -30,12 +42,12 @@ function OpenBadge() {
     >
       <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
       {status.open ? "Buka sekarang" : "Tutup"}
-      <span className="normal-case tracking-normal opacity-80">· {status.text}</span>
+      <span className="normal-case tracking-normal opacity-80">&middot; {status.text}</span>
     </p>
   );
 }
 
-export function ContactInfo({ hours }: Props) {
+export function ContactInfo({ hours, profile }: Props) {
   return (
     <div>
       <h2 className="font-display text-[clamp(24px,2.6vw,32px)] leading-[1.15]">
@@ -43,7 +55,7 @@ export function ContactInfo({ hours }: Props) {
       </h2>
 
       <div className="mt-5">
-        <OpenBadge />
+        <OpenBadge hours={hours} />
       </div>
 
       <ul className="mt-8 flex flex-col gap-6 text-sm">
@@ -54,14 +66,14 @@ export function ContactInfo({ hours }: Props) {
               Alamat
             </p>
             <p className="mt-1 leading-[1.6] text-(--pub-text-on-light)">
-              {siteConfig.address.street}
+              {profile.address.street}
               <br />
-              {siteConfig.address.locality} {siteConfig.address.postalCode}
+              {profile.address.locality} {profile.address.postalCode}
               <br />
-              {siteConfig.address.countryName}
+              {profile.address.countryName}
             </p>
             <a
-              href={siteConfig.maps.directions}
+              href={profile.maps.directions}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-2 inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.1em] text-(--pub-copper-700) hover:text-(--pub-ink-900)"
@@ -78,9 +90,9 @@ export function ContactInfo({ hours }: Props) {
             <p className="text-[11px] uppercase tracking-[0.1em] text-(--pub-text-on-light-muted)">
               WhatsApp admin
             </p>
-            <p className="mt-1 text-(--pub-text-on-light)">{siteConfig.whatsappDisplay}</p>
+            <p className="mt-1 text-(--pub-text-on-light)">{profile.whatsappDisplay}</p>
             <a
-              href={whatsappLink("Halo Lenscraft, saya ingin bertanya soal sesi foto.")}
+              href={whatsappLinkFor(profile.whatsapp, "Halo, saya ingin bertanya soal sesi foto.")}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-2 inline-flex h-10 items-center gap-2 rounded-[2px] bg-(--pub-ink-900) px-4 text-[11px] uppercase tracking-[0.12em] text-white transition-colors hover:bg-(--pub-ink-800)"
@@ -98,10 +110,10 @@ export function ContactInfo({ hours }: Props) {
               Email
             </p>
             <a
-              href={`mailto:${siteConfig.email}`}
+              href={`mailto:${profile.email}`}
               className="mt-1 inline-block text-(--pub-text-on-light) underline underline-offset-4 hover:text-(--pub-copper-700)"
             >
-              {siteConfig.email}
+              {profile.email}
             </a>
           </div>
         </li>
@@ -121,7 +133,7 @@ export function ContactInfo({ hours }: Props) {
                       {entry.label}
                     </th>
                     <td className="tabular-nums text-(--pub-text-on-light)">
-                      {entry.open.replace(":", ".")} – {entry.close.replace(":", ".")}
+                      {entry.open.replace(":", ".")} - {entry.close.replace(":", ".")}
                     </td>
                   </tr>
                 ))}
@@ -136,7 +148,7 @@ export function ContactInfo({ hours }: Props) {
           Media sosial
         </p>
         <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-          {siteConfig.socials.map((social) => (
+          {profile.socials.map((social) => (
             <li key={social.label}>
               <a
                 href={social.href}

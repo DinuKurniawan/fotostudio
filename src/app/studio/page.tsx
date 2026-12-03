@@ -8,6 +8,7 @@ import { CtaBand } from "@/components/public/cta-band";
 import { EmptyState } from "@/components/public/empty-state";
 import { ArrowRight, MapPin } from "@/components/public/icons";
 import { getPublicStudio } from "@/lib/public/queries";
+import { getPublicSiteProfile } from "@/lib/content-store";
 import { sortStudioItems } from "@/lib/studio";
 import { siteConfig } from "@/lib/site-config";
 
@@ -26,7 +27,7 @@ export const metadata: Metadata = {
 const DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
 export default async function StudioPage() {
-  const studio = await getPublicStudio();
+  const [studio, profile] = await Promise.all([getPublicStudio(), getPublicSiteProfile()]);
   const rooms = sortStudioItems(studio.ruang);
   const sets = sortStudioItems(studio.tema);
   const props = sortStudioItems(studio.properti);
@@ -41,7 +42,7 @@ export default async function StudioPage() {
           eyebrow="Studio"
           title="Ruang yang siap dipakai"
           description="Alamat, jam buka, kontak, dan dokumentasi ruang studio. Datang untuk melihat langsung sebelum memutuskan."
-          meta={`${siteConfig.address.street} · ${siteConfig.address.locality}`}
+          meta={`${profile.address.street} \u00b7 ${profile.address.locality}`}
           crumbs={[{ label: "Beranda", href: "/" }, { label: "Studio" }]}
         />
 
@@ -68,11 +69,11 @@ export default async function StudioPage() {
                     Alamat
                   </dt>
                   <dd className="mt-1 text-sm leading-[1.65] text-(--pub-text-on-light)">
-                    {siteConfig.address.street}
+                    {profile.address.street}
                     <br />
-                    {siteConfig.address.locality} {siteConfig.address.postalCode}
+                    {profile.address.locality} {profile.address.postalCode}
                     <br />
-                    {siteConfig.address.countryName}
+                    {profile.address.countryName}
                   </dd>
                 </div>
                 <div>
@@ -80,20 +81,20 @@ export default async function StudioPage() {
                     WhatsApp
                   </dt>
                   <dd className="mt-1 text-sm text-(--pub-text-on-light)">
-                    {siteConfig.whatsappDisplay}
+                    {profile.whatsappDisplay}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-[11px] uppercase tracking-[0.1em] text-(--pub-text-on-light-muted)">
                     Email
                   </dt>
-                  <dd className="mt-1 text-sm text-(--pub-text-on-light)">{siteConfig.email}</dd>
+                  <dd className="mt-1 text-sm text-(--pub-text-on-light)">{profile.email}</dd>
                 </div>
               </dl>
 
               <div className="mt-7 flex flex-wrap gap-3">
                 <a
-                  href={siteConfig.maps.directions}
+                  href={profile.maps.directions}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex h-11 items-center gap-2 rounded-[2px] bg-(--pub-ink-900) px-5 text-[11px] uppercase tracking-[0.12em] text-white transition-colors hover:bg-(--pub-ink-800)"
@@ -116,7 +117,7 @@ export default async function StudioPage() {
               <table className="mt-5 w-full text-left text-sm">
                 <caption className="sr-only">Jam buka studio</caption>
                 <tbody>
-                  {siteConfig.hours.map((entry) => (
+                  {profile.hours.map((entry) => (
                     <tr key={entry.day} className="border-b border-(--pub-sand-200) last:border-0">
                       <th scope="row" className="py-3 font-normal text-(--pub-text-on-light-muted)">
                         {DAYS[entry.day]}

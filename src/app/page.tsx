@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { HOME } from "@/lib/home";
-import { siteConfig } from "@/lib/site-config";
 import { CATEGORIES } from "@/lib/categories";
 import { formatRupiah } from "@/lib/packages";
 import { getApprovedReviews, getPublicPackages, getPublicPhotos } from "@/lib/public/queries";
+import { getPublicHome, getPublicSiteProfile } from "@/lib/content-store";
+import { siteConfig } from "@/lib/site-config";
 import { RevealOnScroll } from "@/components/public/reveal-on-scroll";
 import { Testimonials } from "@/components/public/testimonials";
 import { EmptyState } from "@/components/public/empty-state";
@@ -22,38 +22,32 @@ import {
   Users,
 } from "@/components/public/icons";
 
-const { hero, valueProps, finalCta } = HOME;
-
 const valueIcons = { award: Award, heart: Heart, print: Printer, users: Users } as const;
 
-/** Art-directed hero: landscape, subject right, dark left for the headline.
- *  Gallery covers are cropped by orientation in the wide hero box, so the hero
- *  uses its own frame even while the gallery is populated.
- *  Photo: Lulan Studio, Pexels 38247205 — Pexels License (free commercial use, attribution appreciated). */
-const HERO_IMAGE = {
-  src: "/images/hero-wedding-hallway.webp",
-  alt: "Pengantin pria dan wanita berhadapan di lorong kayu yang diterangi cahaya keemasan",
-} as const;
-
 export const metadata: Metadata = {
-  title: "Lenscraft Photography — Studio Foto Sinematik di Jakarta",
-  description: hero.description,
+  title: "Lenscraft Photography - Studio Foto Sinematik di Jakarta",
+  description:
+    "Studio fotografi profesional di Jakarta untuk pernikahan, keluarga, wisuda, dan brand.",
   openGraph: {
     type: "website",
     locale: "id_ID",
     siteName: "Lenscraft Photography",
     title: "Lenscraft Photography",
-    description: hero.description,
+    description:
+      "Studio fotografi profesional di Jakarta untuk pernikahan, keluarga, wisuda, dan brand.",
     images: [siteConfig.ogImage],
   },
 };
 
 export default async function HomePage() {
-  const [photos, reviews, packages] = await Promise.all([
+  const [content, profile, photos, reviews, packages] = await Promise.all([
+    getPublicHome(),
+    getPublicSiteProfile(),
     getPublicPhotos(),
     getApprovedReviews(),
     getPublicPackages(),
   ]);
+  const { hero, valueProps, finalCta } = content;
 
   /** Wedding cover for structured data; the hero keeps its own art-directed frame. */
   const heroPhoto = photos.find((photo) => photo.kategori === "wedding");
@@ -79,19 +73,19 @@ export default async function HomePage() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "PhotographyBusiness",
-    name: siteConfig.name,
-    url: siteConfig.url,
-    description: siteConfig.description,
-    image: heroPhoto ? heroPhoto.src : new URL(HERO_IMAGE.src, siteConfig.url).toString(),
-    telephone: siteConfig.whatsappDisplay,
-    email: siteConfig.email,
-    priceRange: siteConfig.priceRange,
+    name: profile.name,
+    url: profile.url,
+    description: profile.description,
+    image: heroPhoto ? heroPhoto.src : new URL(hero.image.src, profile.url).toString(),
+    telephone: profile.whatsappDisplay,
+    email: profile.email,
+    priceRange: profile.priceRange,
     address: {
       "@type": "PostalAddress",
-      streetAddress: siteConfig.address.street,
-      addressLocality: siteConfig.address.locality,
-      postalCode: siteConfig.address.postalCode,
-      addressCountry: siteConfig.address.country,
+      streetAddress: profile.address.street,
+      addressLocality: profile.address.locality,
+      postalCode: profile.address.postalCode,
+      addressCountry: profile.address.country,
     },
   };
 
@@ -108,8 +102,8 @@ export default async function HomePage() {
         {/* 1 — HERO */}
         <section className="relative isolate flex min-h-[min(100svh,760px)] flex-col overflow-hidden bg-(--pub-ink-950) text-(--pub-text-on-dark) on-dark">
           <Image
-            src={HERO_IMAGE.src}
-            alt={HERO_IMAGE.alt}
+            src={hero.image.src}
+            alt={hero.image.alt}
             fill
             preload
             sizes="100vw"
@@ -171,7 +165,7 @@ export default async function HomePage() {
             aria-label="Media sosial"
             className="absolute right-6 top-1/2 hidden -translate-y-1/2 flex-col items-center gap-5 md:flex"
           >
-            {siteConfig.socials.map((social) => (
+            {profile.socials.map((social) => (
               <li key={social.label}>
                 <a
                   href={social.href}
@@ -328,7 +322,7 @@ export default async function HomePage() {
                 Di balik <span className="font-script text-(--pub-copper-300)">lensa</span>
               </h2>
               <p className="mt-5 text-sm leading-[1.7] text-(--pub-text-on-dark-muted)">
-                {siteConfig.description}
+                {profile.description}
               </p>
               <Link
                 href="/tentang-kami"

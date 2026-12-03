@@ -7,8 +7,8 @@ import { ContactInfo } from "@/components/public/contact-info";
 import { ContactForm } from "@/components/public/contact-form";
 import { MapEmbed } from "@/components/public/map-embed";
 import { ArrowRight } from "@/components/public/icons";
+import { getPublicFaq, getPublicSiteProfile } from "@/lib/content-store";
 import { siteConfig } from "@/lib/site-config";
-import { FAQ_ITEMS } from "@/lib/faq";
 
 export const metadata: Metadata = {
   title: "Kontak & Lokasi — Lenscraft Photography",
@@ -22,46 +22,47 @@ export const metadata: Metadata = {
   },
 };
 
-const shortFaq = [
-  FAQ_ITEMS.find((item) => item.id === "cara-pesan")!,
-  FAQ_ITEMS.find((item) => item.id === "aturan-reschedule")!,
-  FAQ_ITEMS.find((item) => item.id === "parkir")!,
-];
+export default async function ContactPage() {
+  const [profile, faq] = await Promise.all([getPublicSiteProfile(), getPublicFaq()]);
+  const faqItems = faq.flatMap((group) => group.items).filter((item) => item.tampil);
+  const preferred = ["cara-pesan", "aturan-reschedule", "parkir"]
+    .map((id) => faqItems.find((item) => item.id === id))
+    .filter((item): item is (typeof faqItems)[number] => Boolean(item));
+  const shortFaq = preferred.length > 0 ? preferred : faqItems.slice(0, 3);
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "LocalBusiness",
-  "@id": `${siteConfig.url}/#localbusiness`,
-  name: siteConfig.name,
-  image: [`${siteConfig.url}/favicon.ico`],
-  url: siteConfig.url,
-  telephone: siteConfig.phone,
-  email: siteConfig.email,
-  priceRange: siteConfig.priceRange,
-  address: {
-    "@type": "PostalAddress",
-    streetAddress: siteConfig.address.street,
-    addressLocality: siteConfig.address.locality,
-    postalCode: siteConfig.address.postalCode,
-    addressCountry: siteConfig.address.country,
-  },
-  geo: {
-    "@type": "GeoCoordinates",
-    latitude: siteConfig.geo.latitude,
-    longitude: siteConfig.geo.longitude,
-  },
-  openingHoursSpecification: siteConfig.hours.map((entry) => ({
-    "@type": "OpeningHoursSpecification",
-    dayOfWeek: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][
-      entry.day
-    ],
-    opens: entry.open,
-    closes: entry.close,
-  })),
-  sameAs: siteConfig.socials.map((social) => social.href),
-};
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    "@id": `${profile.url}/#localbusiness`,
+    name: profile.name,
+    image: [`${profile.url}/favicon.ico`],
+    url: profile.url,
+    telephone: profile.phone,
+    email: profile.email,
+    priceRange: profile.priceRange,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: profile.address.street,
+      addressLocality: profile.address.locality,
+      postalCode: profile.address.postalCode,
+      addressCountry: profile.address.country,
+    },
+    geo: {
+      "@type": "GeoCoordinates",
+      latitude: profile.geo.latitude,
+      longitude: profile.geo.longitude,
+    },
+    openingHoursSpecification: profile.hours.map((entry) => ({
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][
+        entry.day
+      ],
+      opens: entry.open,
+      closes: entry.close,
+    })),
+    sameAs: profile.socials.map((social) => social.href),
+  };
 
-export default function ContactPage() {
   return (
     <>
       <SiteHeader active="/kontak" />
@@ -81,7 +82,7 @@ export default function ContactPage() {
         <section className="bg-(--pub-sand-50) py-14 md:py-20">
           <div className="mx-auto grid w-full max-w-[1200px] gap-12 px-6 md:px-10 lg:grid-cols-12 lg:gap-16">
             <div className="lg:col-span-5">
-              <ContactInfo hours={siteConfig.hours} />
+              <ContactInfo hours={profile.hours} profile={profile} />
             </div>
             <div className="lg:col-span-7">
               <h2 className="font-display text-[clamp(24px,2.6vw,32px)] leading-[1.15]">
@@ -101,12 +102,12 @@ export default function ContactPage() {
               Lokasi & akses
             </h2>
             <div className="mt-6">
-              <MapEmbed />
+              <MapEmbed query={profile.maps.query} />
             </div>
 
             <div className="mt-6 flex flex-wrap gap-3">
               <a
-                href={siteConfig.maps.directions}
+                href={profile.maps.directions}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex h-11 items-center gap-2 rounded-[2px] bg-(--pub-ink-900) px-5 text-[11px] uppercase tracking-[0.12em] text-white transition-colors hover:bg-(--pub-ink-800)"
@@ -128,7 +129,7 @@ export default function ContactPage() {
                   Patokan
                 </dt>
                 <dd className="mt-2 leading-[1.65] text-(--pub-text-on-light)">
-                  Seberang minimarket, di antara dua ruko. Papan nama kayu di atas pintu.
+                  {profile.access.landmark}
                 </dd>
               </div>
               <div>
@@ -136,7 +137,7 @@ export default function ContactPage() {
                   Parkir
                 </dt>
                 <dd className="mt-2 leading-[1.65] text-(--pub-text-on-light)">
-                  Halaman studio muat 4 mobil dan 8 motor. Parkir gedung sebelah untuk tamu lebih.
+                  {profile.access.parking}
                 </dd>
               </div>
               <div>
@@ -144,7 +145,7 @@ export default function ContactPage() {
                   Transportasi umum
                 </dt>
                 <dd className="mt-2 leading-[1.65] text-(--pub-text-on-light)">
-                  10 menit jalan dari MRT Blok M. TransJakarta koridor 1 berhenti di Senopati.
+                  {profile.access.transit}
                 </dd>
               </div>
             </dl>

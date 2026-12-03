@@ -34,6 +34,16 @@ import {
   type StudioKind,
 } from "@/lib/studio";
 import { mutateStudioData } from "@/lib/studio-store";
+import {
+  aboutSchema,
+  contentKeys,
+  faqContentSchema,
+  homeSchema,
+  legalDocSchema,
+  siteProfileSchema,
+  type EditableLegalDoc,
+} from "@/lib/content";
+import { writeContentSetting } from "@/lib/content-store";
 import type { BookingStatus, PaymentMethod } from "@/generated/prisma/enums";
 
 /** Server actions for the dashboard. Each one re-reads the session, because a
@@ -60,6 +70,13 @@ function dateOnly(value: string): Date {
     throw new Error("Tanggal tidak valid");
   }
   return date;
+}
+
+/** `datetime-local` has no timezone; the editor works in Jakarta time. */
+function jakartaDateTime(value: string): Date {
+  const hasZone = /(?:Z|[+-]\d{2}:\d{2})$/.test(value);
+  const minutePrecision = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value);
+  return new Date(hasZone ? value : minutePrecision ? `${value}:00+07:00` : value);
 }
 
 const BOOKING_FLOW: Record<BookingStatus, BookingStatus[]> = {
@@ -1155,4 +1172,365 @@ export async function moveStudioItem(formData: FormData) {
   await mutateStudioData((current) => reorderStudioEntry(current, kind, id, direction));
 
   revalidateStudio();
+}
+
+/* ------------------------------------------------------------------ */
+/* Public page content (site_settings JSON documents)                  */
+/* ------------------------------------------------------------------ */
+
+function payload(formData: FormData): unknown {
+  const raw = String(formData.get("payload") ?? "");
+  if (!raw || raw.length > 500_000) throw new Error("Data konten tidak valid");
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new Error("Data konten tidak valid");
+  }
+}
+
+function assertParsed<T>(
+  schema: { safeParse: (value: unknown) => { success: true; data: T } | { success: false; error: { issues: { message: string }[] } } },
+  value: unknown,
+): T {
+  const parsed = schema.safeParse(value);
+  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Data konten tidak valid");
+  return parsed.data;
+}
+
+function refreshContent(paths: string[]) {
+  updateTag("public-content");
+  for (const path of paths) revalidatePath(path);
+}
+
+export async function saveSiteProfile(formData: FormData) {
+  await requireContentEditor();
+  const data = assertParsed(siteProfileSchema, payload(formData));
+  await writeContentSetting(contentKeys.site, data);
+  await log("Perbarui identitas situs", "SiteSetting", contentKeys.site);
+  refreshContent(["/", "/kontak", "/studio", "/tentang-kami", "/dashboard/manage/kontak"]);
+}
+
+export async function saveHomeContent(formData: FormData) {
+  await requireContentEditor();
+  const data = assertParsed(homeSchema, payload(formData));
+  await writeContentSetting(contentKeys.home, data);
+  await log("Perbarui halaman beranda", "SiteSetting", contentKeys.home);
+  refreshContent(["/", "/dashboard/manage/beranda"]);
+}
+
+export async function saveAboutContent(formData: FormData) {
+  await requireContentEditor();
+  const data = assertParsed(aboutSchema, payload(formData));
+  await writeContentSetting(contentKeys.about, data);
+  await log("Perbarui halaman tentang kami", "SiteSetting", contentKeys.about);
+  refreshContent(["/tentang-kami", "/dashboard/manage/tentang"]);
+}
+
+export async function saveFaqContent(formData: FormData) {
+  await requireContentEditor();
+  const data = assertParsed(faqContentSchema, payload(formData));
+  await writeContentSetting(contentKeys.faq, data);
+  await log("Perbarui FAQ", "SiteSetting", contentKeys.faq);
+  refreshContent(["/faq", "/kontak", "/", "/dashboard/manage/faq"]);
+}
+
+export async function saveLegalDoc(formData: FormData) {
+  await requireContentEditor();
+  const data = assertParsed(legalDocSchema, payload(formData));
+  const today = new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date());
+  const doc: EditableLegalDoc = { ...data, diperbarui: today };
+  const key = doc.slug === "syarat-ketentuan" ? contentKeys.terms : contentKeys.privacy;
+  await writeContentSetting(key, doc);
+  await log("Perbarui dokumen hukum", "SiteSetting", key);
+  refreshContent([`/${doc.slug}`, "/dashboard/manage/faq"]);
+}
+
+/* ------------------------------------------------------------------ */
+/* Blog                                                                */
+/* ------------------------------------------------------------------ */
+
+const postBlockSchema = z.object({
+  tipe: z.enum(["p", "h2", "callout"]),
+  teks: z.string().trim().min(1, "Blok artikel tidak boleh kosong").max(5000),
+});
+
+const postPayloadSchema = z.object({
+  id: z.string().trim().max(80).optional(),
+  judul: z.string().trim().min(4, "Judul minimal 4 karakter").max(160),
+  slug: z.string().trim().max(90).optional().default(""),
+  kategori: z.string().trim().min(2, "Kategori wajib diisi").max(60),
+  ringkas: z.string().trim().min(20, "Ringkasan minimal 20 karakter").max(320),
+  isi: z.array(postBlockSchema).min(1, "Artikel minimal punya satu blok").max(200),
+  sampul: z.string().trim().max(500),
+  sampulAlt: z.string().trim().min(2, "Alt sampul wajib diisi").max(200),
+  status: z.enum(["DRAFT", "SCHEDULED", "PUBLISHED", "ARCHIVED"]),
+  publishedAt: z.string().trim().max(40).optional().default(""),
+});
+
+async function uniquePostSlug(base: string, excludeId?: string): Promise<string> {
+  const seed = slugify(base) || "artikel";
+  for (let suffix = 1; suffix <= 50; suffix++) {
+    const candidate = suffix === 1 ? seed : `${seed}-${suffix}`;
+    const existing = await prisma.post.findUnique({ where: { slug: candidate }, select: { id: true } });
+    if (!existing || existing.id === excludeId) return candidate;
+  }
+  throw new Error("Slug artikel tidak tersedia.");
+}
+
+export async function savePost(formData: FormData): Promise<{ id: string; slug: string }> {
+  const user = await requireContentEditor();
+  const data = assertParsed(postPayloadSchema, payload(formData));
+
+  const sampul = data.sampul ? normalisePhotoSrc(data.sampul) : "";
+  const slug = await uniquePostSlug(data.slug || data.judul, data.id);
+  const publishedAt = data.publishedAt ? jakartaDateTime(data.publishedAt) : null;
+  if (publishedAt && Number.isNaN(publishedAt.getTime())) throw new Error("Tanggal terbit tidak valid");
+  if (data.status === "SCHEDULED" && !publishedAt) throw new Error("Artikel terjadwal wajib punya tanggal terbit");
+  if (data.status === "PUBLISHED" && !publishedAt) throw new Error("Artikel terbit wajib punya tanggal terbit");
+
+  const base = {
+    judul: data.judul,
+    slug,
+    kategori: data.kategori,
+    ringkas: data.ringkas,
+    isi: data.isi,
+    sampul,
+    sampulAlt: data.sampulAlt,
+    status: data.status,
+    publishedAt,
+  };
+
+  let id = data.id ?? "";
+  if (id) {
+    const current = await prisma.post.findUnique({ where: { id }, select: { slug: true } });
+    if (!current) throw new Error("Artikel tidak ditemukan");
+    await prisma.post.update({ where: { id }, data: base });
+    await log("Perbarui artikel", "Post", id);
+    refreshContent(["/blog", `/blog/${current.slug}`, `/blog/${slug}`, "/dashboard/manage/blog"]);
+  } else {
+    const created = await prisma.post.create({ data: { ...base, penulisId: user.id } });
+    id = created.id;
+    await log("Tambah artikel", "Post", created.id);
+    refreshContent(["/blog", `/blog/${slug}`, "/dashboard/manage/blog"]);
+  }
+  return { id, slug };
+}
+
+export async function deletePost(formData: FormData) {
+  await requireContentEditor();
+  const id = String(formData.get("id") ?? "");
+  const post = await prisma.post.findUnique({ where: { id }, select: { slug: true } });
+  if (!post) return;
+  await prisma.post.delete({ where: { id } });
+  await log("Hapus artikel", "Post", id);
+  refreshContent(["/blog", `/blog/${post.slug}`, "/dashboard/manage/blog"]);
+}
+
+/* ------------------------------------------------------------------ */
+/* Careers                                                             */
+/* ------------------------------------------------------------------ */
+
+const jobPayloadSchema = z.object({
+  id: z.string().trim().max(80).optional(),
+  posisi: z.string().trim().min(3, "Posisi minimal 3 karakter").max(120),
+  slug: z.string().trim().max(90).optional().default(""),
+  tipe: z.string().trim().min(2, "Tipe wajib diisi").max(60),
+  lokasi: z.string().trim().min(2, "Lokasi wajib diisi").max(120),
+  ditutup: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal tutup tidak valid"),
+  ringkas: z.string().trim().min(20, "Ringkasan minimal 20 karakter").max(320),
+  deskripsi: z.string().trim().min(20, "Deskripsi minimal 20 karakter").max(8000),
+  status: z.enum(["DRAFT", "OPEN", "CLOSED"]),
+});
+
+async function uniqueJobSlug(base: string, excludeId?: string): Promise<string> {
+  const seed = slugify(base) || "lowongan";
+  for (let suffix = 1; suffix <= 50; suffix++) {
+    const candidate = suffix === 1 ? seed : `${seed}-${suffix}`;
+    const existing = await prisma.job.findUnique({ where: { slug: candidate }, select: { id: true } });
+    if (!existing || existing.id === excludeId) return candidate;
+  }
+  throw new Error("Slug lowongan tidak tersedia.");
+}
+
+export async function saveJob(formData: FormData): Promise<{ id: string; slug: string }> {
+  await requireContentEditor();
+  const data = assertParsed(jobPayloadSchema, payload(formData));
+  const slug = await uniqueJobSlug(data.slug || data.posisi, data.id);
+  const ditutup = dateOnly(data.ditutup);
+
+  const base = {
+    posisi: data.posisi,
+    slug,
+    tipe: data.tipe,
+    lokasi: data.lokasi,
+    ditutup,
+    ringkas: data.ringkas,
+    deskripsi: data.deskripsi,
+    status: data.status,
+  };
+
+  let id = data.id ?? "";
+  if (id) {
+    const current = await prisma.job.findUnique({ where: { id }, select: { slug: true } });
+    if (!current) throw new Error("Lowongan tidak ditemukan");
+    await prisma.job.update({ where: { id }, data: base });
+    await log("Perbarui lowongan", "Job", id);
+    refreshContent(["/karier", `/karier/${current.slug}`, `/karier/${slug}`, "/dashboard/manage/karier"]);
+  } else {
+    const created = await prisma.job.create({ data: base });
+    id = created.id;
+    await log("Tambah lowongan", "Job", created.id);
+    refreshContent(["/karier", `/karier/${slug}`, "/dashboard/manage/karier"]);
+  }
+  return { id, slug };
+}
+
+export async function deleteJob(formData: FormData) {
+  await requireContentEditor();
+  const id = String(formData.get("id") ?? "");
+  const job = await prisma.job.findUnique({ where: { id }, select: { slug: true } });
+  if (!job) return;
+  await prisma.job.delete({ where: { id } });
+  await log("Hapus lowongan", "Job", id);
+  refreshContent(["/karier", `/karier/${job.slug}`, "/dashboard/manage/karier"]);
+}
+
+export async function updateApplicantStatus(formData: FormData) {
+  const user = await requireUser();
+  if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+  const id = String(formData.get("id") ?? "");
+  const status = String(formData.get("status") ?? "");
+  const allowed = ["SCREENING", "TEST", "INTERVIEW", "OFFER", "HIRED", "REJECTED"] as const;
+  if (!(allowed as readonly string[]).includes(status)) throw new Error("Status pelamar tidak valid");
+  const applicant = await prisma.applicant.findUnique({ where: { id }, select: { id: true } });
+  if (!applicant) throw new Error("Pelamar tidak ditemukan");
+  await prisma.applicant.update({ where: { id }, data: { status: status as (typeof allowed)[number] } });
+  await log(`Ubah status pelamar ke ${status}`, "Applicant", id);
+  revalidatePath("/dashboard/manage/karier");
+}
+
+/* ------------------------------------------------------------------ */
+/* Testimonials and brands                                             */
+/* ------------------------------------------------------------------ */
+
+const testimonialPayloadSchema = z.object({
+  id: z.string().trim().max(80).optional(),
+  nama: z.string().trim().min(2, "Nama minimal 2 karakter").max(120),
+  sesi: z.string().trim().min(2, "Jenis sesi wajib diisi").max(80),
+  kutipan: z.string().trim().min(10, "Kutipan minimal 10 karakter").max(2000),
+  rating: z.coerce.number().int().min(1, "Rating minimal 1").max(5, "Rating maksimal 5"),
+  status: z.enum(["PENDING", "APPROVED", "HIDDEN"]),
+  tampilDiHome: z.boolean(),
+});
+
+export async function saveTestimonial(formData: FormData) {
+  await requireContentEditor();
+  const data = assertParsed(testimonialPayloadSchema, payload(formData));
+  if (data.id) {
+    const existing = await prisma.testimonial.findUnique({ where: { id: data.id }, select: { id: true } });
+    if (!existing) throw new Error("Testimoni tidak ditemukan");
+    await prisma.testimonial.update({
+      where: { id: data.id },
+      data: {
+        nama: data.nama,
+        sesi: data.sesi,
+        kutipan: data.kutipan,
+        rating: data.rating,
+        status: data.status,
+        tampilDiHome: data.tampilDiHome,
+      },
+    });
+    await log("Perbarui testimoni", "Testimonial", data.id);
+  } else {
+    const created = await prisma.testimonial.create({
+      data: {
+        nama: data.nama,
+        sesi: data.sesi,
+        kutipan: data.kutipan,
+        rating: data.rating,
+        status: data.status,
+        tampilDiHome: data.tampilDiHome,
+      },
+    });
+    await log("Tambah testimoni", "Testimonial", created.id);
+  }
+  refreshContent(["/", "/testimoni", "/dashboard/manage/testimoni"]);
+}
+
+const brandPayloadSchema = z.object({
+  id: z.string().trim().max(80).optional(),
+  nama: z.string().trim().min(2, "Nama brand minimal 2 karakter").max(120),
+  sektor: z.string().trim().max(80).default(""),
+  logoUrl: z.string().trim().min(1, "Logo wajib diisi").max(500),
+  studiKasus: z.string().trim().max(3000).default(""),
+  hasil: z.string().trim().max(500).default(""),
+});
+
+export async function saveBrand(formData: FormData) {
+  await requireContentEditor();
+  const data = assertParsed(brandPayloadSchema, payload(formData));
+  const logoUrl = normalisePhotoSrc(data.logoUrl);
+  if (data.id) {
+    const existing = await prisma.brand.findUnique({ where: { id: data.id }, select: { id: true } });
+    if (!existing) throw new Error("Brand tidak ditemukan");
+    await prisma.brand.update({
+      where: { id: data.id },
+      data: {
+        nama: data.nama,
+        sektor: data.sektor || null,
+        logoUrl,
+        studiKasus: data.studiKasus || null,
+        hasil: data.hasil || null,
+      },
+    });
+    await log("Perbarui brand", "Brand", data.id);
+  } else {
+    const last = await prisma.brand.findFirst({ orderBy: { urutan: "desc" }, select: { urutan: true } });
+    const created = await prisma.brand.create({
+      data: {
+        nama: data.nama,
+        sektor: data.sektor || null,
+        logoUrl,
+        studiKasus: data.studiKasus || null,
+        hasil: data.hasil || null,
+        urutan: (last?.urutan ?? -1) + 1,
+      },
+    });
+    await log("Tambah brand", "Brand", created.id);
+  }
+  refreshContent(["/testimoni", "/dashboard/manage/testimoni"]);
+}
+
+export async function deleteBrand(formData: FormData) {
+  await requireContentEditor();
+  const id = String(formData.get("id") ?? "");
+  const brand = await prisma.brand.findUnique({ where: { id }, select: { id: true } });
+  if (!brand) return;
+  await prisma.brand.delete({ where: { id } });
+  await log("Hapus brand", "Brand", id);
+  refreshContent(["/testimoni", "/dashboard/manage/testimoni"]);
+}
+
+export async function moveBrand(formData: FormData) {
+  await requireContentEditor();
+  const id = String(formData.get("id") ?? "");
+  const direction = String(formData.get("arah") ?? "") === "naik" ? -1 : 1;
+  const rows = await prisma.brand.findMany({ orderBy: [{ urutan: "asc" }, { createdAt: "asc" }] });
+  const index = rows.findIndex((row) => row.id === id);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= rows.length) return;
+
+  const next = [...rows];
+  [next[index], next[target]] = [next[target], next[index]];
+  await prisma.$transaction(
+    next.map((row, position) =>
+      prisma.brand.update({ where: { id: row.id }, data: { urutan: position } }),
+    ),
+  );
+  refreshContent(["/testimoni", "/dashboard/manage/testimoni"]);
 }

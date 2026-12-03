@@ -10,6 +10,7 @@ import { JobList } from "@/components/public/job-list";
 import { ArrowRight, Heart, Sparkle, Users2, Shield } from "@/components/public/icons";
 import { isJobOpen } from "@/lib/jobs";
 import { getPublicJobs } from "@/lib/public/queries";
+import { getPublicSiteProfile } from "@/lib/content-store";
 import { siteConfig } from "@/lib/site-config";
 
 export const metadata: Metadata = {
@@ -55,7 +56,8 @@ const STEPS = [
   { judul: "Penawaran", teks: "Penawaran tertulis dengan rincian gaji, benefit, dan tanggal mulai." },
 ];
 
-export default function CareerPage() {
+export default async function CareerPage() {
+  const profile = await getPublicSiteProfile();
   return (
     <>
       <SiteHeader />
@@ -139,7 +141,7 @@ export default function CareerPage() {
 
         <CtaBand
           title="Belum ada posisi yang pas?"
-          description={`Kirim portofolio spontan ke ${siteConfig.email} — kami menyimpan berkas yang menarik untuk pembukaan berikutnya.`}
+          description={`Kirim portofolio spontan ke ${profile.email} - kami menyimpan berkas yang menarik untuk pembukaan berikutnya.`}
           ctaLabel="Hubungi kami"
         />
       </main>

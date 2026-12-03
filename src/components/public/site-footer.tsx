@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { siteConfig, whatsappLink } from "@/lib/site-config";
+import { whatsappLinkFor } from "@/lib/site-config";
+import { getPublicSiteProfile } from "@/lib/content-store";
 import { LenscraftMark } from "@/components/brand-mark";
 import { ArrowRight, Mail, MapPin, Phone } from "./icons";
 import { SelectionBar } from "./booking-selection";
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const profile = await getPublicSiteProfile();
   const quickLinks = [
     { label: "Beranda", href: "/" },
     { label: "Portofolio", href: "/portofolio" },
@@ -77,7 +79,7 @@ export function SiteFooter() {
               Ikuti Kami
             </h2>
             <ul className="mt-4 flex flex-col gap-2.5 text-[13px]">
-              {siteConfig.socials.map((item) => (
+              {profile.socials.map((item) => (
                 <li key={item.label}>
                   <a
                     href={item.href}
@@ -99,26 +101,26 @@ export function SiteFooter() {
             <ul className="mt-4 flex flex-col gap-3 text-[13px]">
               <li className="flex items-start gap-2.5">
                 <Mail className="mt-0.5 size-4 shrink-0" />
-                <a href={`mailto:${siteConfig.email}`} className="hover:text-white">
-                  {siteConfig.email}
+                <a href={`mailto:${profile.email}`} className="hover:text-white">
+                  {profile.email}
                 </a>
               </li>
               <li className="flex items-start gap-2.5">
                 <Phone className="mt-0.5 size-4 shrink-0" />
                 <a
-                  href={whatsappLink("Halo Lenscraft, saya ingin bertanya soal sesi foto.")}
+                  href={whatsappLinkFor(profile.whatsapp, "Halo, saya ingin bertanya soal sesi foto.")}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hover:text-white"
                 >
-                  {siteConfig.whatsappDisplay}
+                  {profile.whatsappDisplay}
                 </a>
               </li>
               <li className="flex items-start gap-2.5">
                 <MapPin className="mt-0.5 size-4 shrink-0" />
                 <span>
-                  {siteConfig.address.street}, {siteConfig.address.locality}{" "}
-                  {siteConfig.address.postalCode}
+                  {profile.address.street}, {profile.address.locality}{" "}
+                  {profile.address.postalCode}
                 </span>
               </li>
             </ul>
@@ -133,7 +135,7 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-14 flex flex-col gap-4 border-t border-white/10 pt-6 text-center text-xs text-white/50 md:flex-row md:items-center md:justify-between md:text-left">
-          <p>© 2026 {siteConfig.legalName}. Semua hak dilindungi.</p>
+          <p>© 2026 {profile.legalName}. Semua hak dilindungi.</p>
           <ul className="flex flex-wrap justify-center gap-4 md:justify-end">
             <li>
               <Link href="/testimoni" className="hover:text-white">

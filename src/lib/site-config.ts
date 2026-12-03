@@ -31,6 +31,11 @@ export const siteConfig = {
     query: "Jl.+Senopati+No.+21,+Jakarta+Selatan",
     directions: "https://www.google.com/maps/dir/?api=1&destination=Jl.+Senopati+No.+21,+Jakarta+Selatan",
   },
+  access: {
+    landmark: "Seberang minimarket, di antara dua ruko. Papan nama kayu di atas pintu.",
+    parking: "Halaman studio muat 4 mobil dan 8 motor. Parkir gedung sebelah untuk tamu lebih.",
+    transit: "10 menit jalan dari MRT Blok M. TransJakarta koridor 1 berhenti di Senopati.",
+  },
   /** 0 = Sunday, to match Date#getDay in Asia/Jakarta. */
   hours: [
     { day: 0, label: "Minggu", open: "10:00", close: "16:00" },
@@ -55,8 +60,18 @@ export function whatsappLink(message: string): string {
   return `https://wa.me/${siteConfig.whatsapp}?text=${encodeURIComponent(message)}`;
 }
 
+/** For content edited in the dashboard, where the number is not in siteConfig. */
+export function whatsappLinkFor(number: string, message: string): string {
+  return `https://wa.me/${number.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`;
+}
+
+export type OpeningHour = { day: number; label: string; open: string; close: string };
+
 /** Opening status in Asia/Jakarta, so a visitor abroad sees the studio's clock. */
-export function openStatus(now = new Date()): { open: boolean; text: string } {
+export function openStatusFor(
+  hours: readonly OpeningHour[],
+  now = new Date(),
+): { open: boolean; text: string } {
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Jakarta",
     weekday: "short",
@@ -70,7 +85,7 @@ export function openStatus(now = new Date()): { open: boolean; text: string } {
   const minute = Number(parts.find((part) => part.type === "minute")?.value ?? "0");
 
   const index = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(weekday);
-  const today = siteConfig.hours.find((entry) => entry.day === index);
+  const today = hours.find((entry) => entry.day === index);
   const minutes = hour * 60 + minute;
 
   if (!today) return { open: false, text: "Tutup hari ini" };
@@ -81,7 +96,7 @@ export function openStatus(now = new Date()): { open: boolean; text: string } {
   };
 
   const isOpen = minutes >= toMinutes(today.open) && minutes < toMinutes(today.close);
-  const next = siteConfig.hours.find((entry) => entry.day === (index + 1) % 7);
+  const next = hours.find((entry) => entry.day === (index + 1) % 7);
   const opensAt = minutes < toMinutes(today.open) ? today.open : next?.open;
 
   return {
@@ -92,4 +107,8 @@ export function openStatus(now = new Date()): { open: boolean; text: string } {
         ? `buka ${opensAt.replace(":", ".")}`
         : "Tutup hari ini",
   };
+}
+
+export function openStatus(now = new Date()): { open: boolean; text: string } {
+  return openStatusFor(siteConfig.hours, now);
 }

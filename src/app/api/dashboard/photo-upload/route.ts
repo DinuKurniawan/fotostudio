@@ -68,7 +68,8 @@ export async function POST(request: Request) {
 
   const kategori = String(form.get("kategori") ?? "");
   const isStudio = kategori === "studio";
-  if (!isStudio && !(CATEGORY_SLUGS as readonly string[]).includes(kategori)) {
+  const isContent = kategori === "content";
+  if (!isStudio && !isContent && !(CATEGORY_SLUGS as readonly string[]).includes(kategori)) {
     return NextResponse.json({ ok: false, message: "Kategori tidak valid." }, { status: 422 });
   }
 
@@ -84,7 +85,9 @@ export async function POST(request: Request) {
   const type = IMAGE_TYPES[kind];
   const key = isStudio
     ? `studio/${randomUUID()}.${type.ext}`
-    : `portfolio/${kategori}/${randomUUID()}.${type.ext}`;
+    : isContent
+      ? `content/${randomUUID()}.${type.ext}`
+      : `portfolio/${kategori}/${randomUUID()}.${type.ext}`;
   await r2.send(
     new PutObjectCommand({
       Bucket: R2_BUCKET,
