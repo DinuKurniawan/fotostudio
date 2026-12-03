@@ -1,5 +1,6 @@
 "use client";
 
+import { BankPicker } from "@/components/dashboard/bank-picker";
 import { Field, inputClass, textareaClass } from "@/components/dashboard/content-ui";
 import { savePaymentSettingsAction } from "@/lib/dashboard/settings-actions";
 import type { PaymentSettings } from "@/lib/settings";
@@ -46,14 +47,9 @@ export function PaymentForm({ initial }: { initial: PaymentSettings }) {
           Rekening transfer
         </legend>
         <Field label="Bank">
-          <input
-            name="bankName"
-            maxLength={60}
-            defaultValue={initial.bankName}
-            placeholder="Mis. BCA"
-            className={inputClass}
-          />
+          <BankPicker defaultValue={initial.bankName} />
         </Field>
+
         <Field label="Nomor rekening">
           <input
             name="accountNumber"
