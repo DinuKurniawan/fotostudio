@@ -8,6 +8,7 @@ import { getApprovedReviews, getPublicPackages, getPublicPhotos } from "@/lib/pu
 import { getPublicHome, getPublicSiteProfile } from "@/lib/content-store";
 import { siteConfig } from "@/lib/site-config";
 import { RevealOnScroll } from "@/components/public/reveal-on-scroll";
+import { ShowreelButton } from "@/components/public/showreel";
 import { Testimonials } from "@/components/public/testimonials";
 import { EmptyState } from "@/components/public/empty-state";
 import { SiteFooter } from "@/components/public/site-footer";
@@ -157,6 +158,11 @@ export default async function HomePage() {
                 >
                   {hero.secondaryCta.label}
                 </Link>
+                <ShowreelButton
+                  url={hero.showreel.url}
+                  label={hero.showreel.label}
+                  duration={hero.showreel.duration}
+                />
               </div>
             </div>
           </div>

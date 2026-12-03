@@ -4,6 +4,7 @@ import { ABOUT } from "@/lib/about";
 import { FAQ } from "@/lib/faq";
 import { PRIVACY, TERMS } from "@/data/legal";
 import { siteConfig } from "@/lib/site-config";
+import { showreelEmbed } from "@/lib/showreel";
 
 /** Editable public-site content. Everything lives in the existing
  *  `site_settings` key/value table, so no schema migration is required. */
@@ -135,6 +136,22 @@ export const homeSchema = z.object({
     description: text(300, "Deskripsi hero"),
     primaryCta: CTA,
     secondaryCta: CTA,
+    showreel: z.object({
+      url: z
+        .string()
+        .trim()
+        .max(500)
+        .refine((value) => value === "" || showreelEmbed(value) !== null, {
+          message: "URL showreel harus tautan YouTube atau Vimeo (https)",
+        }),
+      label: text(40, "Label showreel"),
+      duration: z
+        .string()
+        .trim()
+        .max(10)
+        .regex(/^$|^\d{1,2}:\d{2}$/, "Durasi harus format m:ss"),
+    })
+      .default({ url: "", label: "Watch Showreel", duration: "" }),
     image: z.object({ src: imageSrc, alt: text(200, "Alt foto") }),
   }),
   valueProps: z

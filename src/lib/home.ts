@@ -10,6 +10,7 @@ export const HOME = {
       "Studio fotografi yang mengubah momen spontan menjadi kenangan sinematik — cahaya hangat, arahan lembut, dan hasil siap cetak.",
     primaryCta: { label: "Book Now", href: "/booking" },
     secondaryCta: { label: "Lihat Portofolio", href: "/portofolio" },
+    showreel: { url: "", label: "Watch Showreel", duration: "" },
   },
   valueProps: [
     {

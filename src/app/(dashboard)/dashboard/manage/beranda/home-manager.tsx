@@ -163,6 +163,52 @@ export function HomeManager({ initial, canEdit }: { initial: HomeContent; canEdi
       </Card>
 
       <Card
+        title="Showreel"
+        subtitle="Tautan video di hero. Kosongkan URL untuk menyembunyikan tombol."
+      >
+        <div className="grid gap-4 md:grid-cols-3">
+          <Field label="URL video" hint="YouTube atau Vimeo (https)." className="md:col-span-2">
+            <input
+              className={inputClass}
+              value={hero.showreel.url}
+              placeholder="https://youtu.be/..."
+              onChange={(event) =>
+                patch((draft) => ({
+                  ...draft,
+                  hero: { ...draft.hero, showreel: { ...draft.hero.showreel, url: event.target.value } },
+                }))
+              }
+            />
+          </Field>
+          <Field label="Label">
+            <input
+              className={inputClass}
+              value={hero.showreel.label}
+              onChange={(event) =>
+                patch((draft) => ({
+                  ...draft,
+                  hero: { ...draft.hero, showreel: { ...draft.hero.showreel, label: event.target.value } },
+                }))
+              }
+            />
+          </Field>
+        </div>
+        <Field label="Durasi video" hint="Format m:ss, misal 1:30. Opsional." className="mt-3 max-w-[200px]">
+          <input
+            className={inputClass}
+            value={hero.showreel.duration}
+            placeholder="1:30"
+            onChange={(event) =>
+              patch((draft) => ({
+                ...draft,
+                hero: { ...draft.hero, showreel: { ...draft.hero.showreel, duration: event.target.value } },
+              }))
+            }
+          />
+        </Field>
+      </Card>
+
+      <Card
         title="Keunggulan"
         subtitle="Ditampilkan sebagai strip di bawah hero."
         action={<Badge tone="neutral">{data.valueProps.length} item</Badge>}

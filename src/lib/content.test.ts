@@ -30,10 +30,24 @@ test("content defaults survive a JSON round-trip through site_settings", () => {
   }
 });
 
+test("a home document saved before showreel existed still parses", () => {
+  const legacy = JSON.parse(JSON.stringify(DEFAULT_HOME)) as {
+    hero: Record<string, unknown>;
+  };
+  delete legacy.hero.showreel;
+
+  const parsed = homeSchema.parse(legacy);
+  assert.deepEqual(parsed.hero.showreel, { url: "", label: "Watch Showreel", duration: "" });
+});
+
 test("content schemas reject unsafe image and link fields", () => {
   const badHome = structuredClone(DEFAULT_HOME);
   badHome.hero.image.src = "javascript:alert(1)";
   assert.equal(homeSchema.safeParse(badHome).success, false);
+
+  const badShowreel = structuredClone(DEFAULT_HOME);
+  badShowreel.hero.showreel.url = "https://example.com/video";
+  assert.equal(homeSchema.safeParse(badShowreel).success, false);
 
   const badProfile = structuredClone(DEFAULT_SITE_PROFILE);
   badProfile.socials = [{ label: "Instagram", href: "http://instagram.com" }];
