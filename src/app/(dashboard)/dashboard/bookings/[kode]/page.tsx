@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireScope, getBooking } from "@/lib/dashboard/queries";
 import { rp, formatLongDate, relativeTime, BOOKING_STATUS, PAYMENT_STATUS, INVOICE_STATUS, categoryMeta } from "@/lib/dashboard/format";
 import { Badge, Card, PageHeader, StatCard } from "@/components/dashboard/ui";
-import { IconArrowRight } from "@/components/dashboard/icons";
+import { IconArrowRight, IconChevronLeft } from "@/components/dashboard/icons";
 import { ROOMS } from "@/lib/booking";
 import { StatusForm, PaymentForm } from "./forms";
 
@@ -45,7 +45,18 @@ export default async function BookingDetailPage({ params }: PageProps<"/dashboar
           </span>
         }
         description={`Dibuat ${relativeTime(booking.createdAt)} · ${booking.paketNama}`}
-        actions={<StatusForm kode={booking.kode} status={booking.status} />}
+        actions={
+          <>
+            <Link
+              href="/dashboard/bookings"
+              className="inline-flex h-11 items-center gap-1.5 rounded-(--dash-radius-pill) border border-(--dash-border) px-4 text-[14px] font-medium text-(--dash-ink)"
+            >
+              <IconChevronLeft size={16} />
+              Kembali
+            </Link>
+            <StatusForm kode={booking.kode} status={booking.status} />
+          </>
+        }
       />
 
       <div className="grid gap-5 xl:grid-cols-12">

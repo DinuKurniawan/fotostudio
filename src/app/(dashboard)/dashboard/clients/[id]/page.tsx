@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireScope, getClient } from "@/lib/dashboard/queries";
 import { BOOKING_STATUS, avatarTint, formatDate, initials, rp } from "@/lib/dashboard/format";
 import { Badge, Card, PageHeader, StatCard } from "@/components/dashboard/ui";
-import { IconArrowRight, IconChart, IconCheck, IconMoney } from "@/components/dashboard/icons";
+import { IconArrowRight, IconChart, IconCheck, IconChevronLeft, IconMoney } from "@/components/dashboard/icons";
 export const instant = false;
 
 export default async function ClientDetailPage({ params }: PageProps<"/dashboard/clients/[id]">) {
@@ -39,6 +39,13 @@ export default async function ClientDetailPage({ params }: PageProps<"/dashboard
         description={`${client.email} · ${client.whatsapp}`}
         actions={
           <>
+            <Link
+              href="/dashboard/clients"
+              className="inline-flex h-11 items-center gap-1.5 rounded-(--dash-radius-pill) border border-(--dash-border) px-4 text-[14px] font-medium text-(--dash-ink)"
+            >
+              <IconChevronLeft size={16} />
+              Kembali
+            </Link>
             <a href={`https://wa.me/${client.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center rounded-(--dash-radius-pill) bg-(--dash-surface-muted) px-4 text-[14px] font-medium text-(--dash-ink)">
               WhatsApp
             </a>

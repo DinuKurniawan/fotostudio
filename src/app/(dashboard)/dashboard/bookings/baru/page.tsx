@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireScope } from "@/lib/dashboard/queries";
 import { PageHeader } from "@/components/dashboard/ui";
+import { IconChevronLeft } from "@/components/dashboard/icons";
 import { listPackages } from "@/lib/packages-store";
 import { NewBookingForm } from "./new-form";
 
@@ -31,6 +32,15 @@ export default async function NewBookingPage() {
         }
         title="Booking baru"
         description="Input manual untuk inquiry dari WhatsApp atau telepon."
+        actions={
+          <Link
+            href="/dashboard/bookings"
+            className="inline-flex h-11 items-center gap-1.5 rounded-(--dash-radius-pill) border border-(--dash-border) px-4 text-[14px] font-medium text-(--dash-ink)"
+          >
+            <IconChevronLeft size={16} />
+            Kembali
+          </Link>
+        }
       />
       <NewBookingForm clients={clients} packages={packages} />
     </div>
