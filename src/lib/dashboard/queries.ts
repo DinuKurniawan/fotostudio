@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser, type SessionUser } from "@/lib/auth/session";
 import type { UserRole } from "@/generated/prisma/enums";
+import { getNotificationPreferences } from "@/lib/settings-store";
 import { jakartaMonthStart, jakartaToday } from "./format";
 
 /** Dashboard reads are request-scoped: the whole admin runs on live DB rows.
@@ -13,8 +14,8 @@ export type DashboardScope = "overview" | "bookings" | "calendar" | "clients" | 
 
 const ROLE_SCOPE: Record<UserRole, DashboardScope[]> = {
   OWNER: ["overview", "bookings", "calendar", "clients", "inbox", "manage", "payments", "reports", "settings"],
-  STAFF: ["overview", "bookings", "calendar", "clients", "inbox", "manage", "payments"],
-  EDITOR: ["overview", "manage"],
+  STAFF: ["overview", "bookings", "calendar", "clients", "inbox", "manage", "payments", "settings"],
+  EDITOR: ["overview", "manage", "settings"],
 };
 
 /** Server-side authorization. The UI hides what a role can't use; this is the
@@ -148,12 +149,18 @@ export async function listUninvoicedBookings() {
   });
 }
 
-/** Counts behind the shell's notification dot (NTF-01). */
-export async function getAlertCounts(role: UserRole, now = new Date()) {
+/** Counts behind the shell's notification dot (NTF-01). Disabled categories are
+ *  not queried at all, so the preference also saves database work. */
+export async function getAlertCounts(role: UserRole, userId: string, now = new Date()) {
+  const prefs = await getNotificationPreferences(userId);
   const [messages, bookings, payments] = await Promise.all([
-    canAccess(role, "inbox") ? prisma.message.count({ where: { status: "NEW" } }) : 0,
-    canAccess(role, "bookings") ? prisma.booking.count({ where: { status: "PENDING" } }) : 0,
-    canAccess(role, "payments")
+    canAccess(role, "inbox") && prefs.messages
+      ? prisma.message.count({ where: { status: "NEW" } })
+      : 0,
+    canAccess(role, "bookings") && prefs.bookings
+      ? prisma.booking.count({ where: { status: "PENDING" } })
+      : 0,
+    canAccess(role, "payments") && prefs.payments
       ? prisma.payment.count({ where: { createdAt: { gte: new Date(now.getTime() - 86_400_000) } } })
       : 0,
   ]);

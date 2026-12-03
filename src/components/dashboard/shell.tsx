@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import type { UserRole } from "@/generated/prisma/enums";
 import { LenscraftMark } from "@/components/brand-mark";
 import { ROLE_LABEL } from "@/lib/dashboard/format";
+import { applyDashboardTheme } from "@/lib/dashboard/theme";
 import {
   IconBell,
   IconCalendar,
@@ -55,8 +56,8 @@ const SCOPES: Record<string, string> = {
 
 const ALLOWED: Record<UserRole, string[]> = {
   OWNER: ["overview", "bookings", "calendar", "clients", "inbox", "manage", "payments", "reports", "settings"],
-  STAFF: ["overview", "bookings", "calendar", "clients", "inbox", "manage", "payments"],
-  EDITOR: ["overview", "manage"],
+  STAFF: ["overview", "bookings", "calendar", "clients", "inbox", "manage", "payments", "settings"],
+  EDITOR: ["overview", "manage", "settings"],
 };
 
 function scopeOf(href: string) {
@@ -112,11 +113,19 @@ export function DashboardShell({
     };
   }, [bell, menu]);
 
+  useEffect(() => {
+    function onThemeChange(event: Event) {
+      const next = (event as CustomEvent<string>).detail;
+      if (next === "light" || next === "dark") setTheme(next);
+    }
+    window.addEventListener("lc-theme-change", onThemeChange);
+    return () => window.removeEventListener("lc-theme-change", onThemeChange);
+  }, []);
+
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
     setTheme(next);
-    document.documentElement.dataset.theme = next;
-    document.cookie = `lc-dashboard-theme=${next}; path=/; max-age=31536000; samesite=lax`;
+    applyDashboardTheme(next);
   }
 
   const allowed = ALLOWED[user.role];

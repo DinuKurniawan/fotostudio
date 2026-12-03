@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import {
-  BOOKING_CONFIG,
   bookingFormSchema,
   normaliseWa,
   priceOf,
@@ -13,6 +12,7 @@ import {
   suggestFreeSlots,
 } from "@/lib/booking-store";
 import { getPackage, listAddOns } from "@/lib/packages-store";
+import { getPaymentSettings, getBookingSettings } from "@/lib/settings-store";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
 import { notifyStudio } from "@/lib/notify";
 import { verifyTurnstile } from "@/lib/turnstile";
@@ -97,7 +97,9 @@ export async function POST(request: Request) {
     const addonTotal = addons
       .filter((addon) => data.addons.includes(addon.id))
       .reduce((sum, addon) => sum + addon.harga, 0);
-    const { total, dp } = priceOf(pkg, addonTotal);
+    const paymentSettings = await getPaymentSettings();
+    const bookingPolicy = await getBookingSettings();
+    const { total, dp } = priceOf(pkg, addonTotal, paymentSettings.dpPercent);
 
     const kode = await createBooking(
       { ...data, whatsapp: normaliseWa(data.whatsapp) },
@@ -109,7 +111,7 @@ export async function POST(request: Request) {
       `Booking baru ${kode}: ${data.nama} — ${pkg.nama}, ${data.tanggal} ${data.waktu} (${data.ruang}). Total Rp ${total.toLocaleString("id-ID")}, DP Rp ${dp.toLocaleString("id-ID")}.`,
     );
 
-    return NextResponse.json({ ok: true, kode, total, dp, holdMinutes: BOOKING_CONFIG.holdMinutes });
+    return NextResponse.json({ ok: true, kode, total, dp, holdMinutes: bookingPolicy.holdMinutes });
   } catch (error) {
     if (error instanceof DateBlockedError) {
       return NextResponse.json(

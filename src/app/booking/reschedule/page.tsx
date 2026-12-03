@@ -4,6 +4,7 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/public/site-header";
 import { SiteFooter } from "@/components/public/site-footer";
 import { RescheduleForm } from "./reschedule-form";
+import { getBookingSettings } from "@/lib/settings-store";
 
 export const metadata: Metadata = {
   title: "Jadwal ulang — Lenscraft Photography",
@@ -61,6 +62,13 @@ export default function ReschedulePage({
 
 async function RescheduleBody({ searchParams }: { searchParams: Promise<Search> }) {
   const params = await searchParams;
+  const policy = await getBookingSettings();
   const kode = params.kode?.toUpperCase() ?? "";
-  return <RescheduleForm initialKode={kode} />;
+  return (
+    <RescheduleForm
+      initialKode={kode}
+      closedWeekdays={policy.closedWeekdays}
+      holdMinutes={policy.holdMinutes}
+    />
+  );
 }

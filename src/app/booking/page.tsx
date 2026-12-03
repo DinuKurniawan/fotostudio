@@ -7,6 +7,7 @@ import { BookingWizard } from "@/components/public/booking-wizard";
 import { BookingIntro } from "@/components/public/booking-intro";
 import { isRoomId, type RoomId } from "@/lib/booking";
 import { getPublicCategories } from "@/lib/public/queries";
+import { getPaymentSettings, getBookingSettings } from "@/lib/settings-store";
 import { listAddOns, listPackages } from "@/lib/packages-store";
 
 export const metadata: Metadata = {
@@ -63,11 +64,13 @@ export default function BookingPage({
 }
 
 async function BookingBody({ searchParams }: { searchParams: Promise<Search> }) {
-  const [params, packages, addons, categories] = await Promise.all([
+  const [params, packages, addons, categories, payment, bookingPolicy] = await Promise.all([
     searchParams,
     listPackages(),
     listAddOns(),
     getPublicCategories(),
+    getPaymentSettings(),
+    getBookingSettings(),
   ]);
   const paket = params.paket && packages.some((pkg) => pkg.id === params.paket) ? params.paket : undefined;
   const layanan = categories.some((category) => category.slug === params.layanan)
@@ -82,6 +85,16 @@ async function BookingBody({ searchParams }: { searchParams: Promise<Search> }) 
         packages={packages}
         addons={addons}
         categories={categories.map((category) => ({ slug: category.slug, name: category.name }))}
+        dpPercent={payment.dpPercent}
+        maxPeople={bookingPolicy.maxPeople}
+        holdMinutes={bookingPolicy.holdMinutes}
+        closedWeekdays={bookingPolicy.closedWeekdays}
+        payment={{
+          bankName: payment.bankName,
+          accountNumber: payment.accountNumber,
+          accountHolder: payment.accountHolder,
+          instructions: payment.instructions,
+        }}
         initialPaket={paket}
         initialLayanan={layanan}
         initialRuang={ruang}

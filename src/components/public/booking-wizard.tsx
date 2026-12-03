@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BOOKING_CONFIG, ROOMS, isRoomId, type RoomId } from "@/lib/booking";
+import { ROOMS, isRoomId, type RoomId } from "@/lib/booking";
 import { formatRupiah, type AddOn, type Package } from "@/lib/packages";
 import {
   clearBookingDraft,
@@ -50,6 +50,11 @@ export function BookingWizard({
   packages,
   addons,
   categories,
+  dpPercent,
+  maxPeople,
+  holdMinutes,
+  closedWeekdays,
+  payment,
   initialPaket,
   initialLayanan,
   initialRuang,
@@ -57,6 +62,16 @@ export function BookingWizard({
   packages: Package[];
   addons: AddOn[];
   categories: { slug: string; name: string }[];
+  dpPercent: number;
+  maxPeople: number;
+  holdMinutes: number;
+  closedWeekdays: number[];
+  payment: {
+    bankName: string;
+    accountNumber: string;
+    accountHolder: string;
+    instructions: string;
+  };
   initialPaket?: string;
   initialLayanan?: string;
   initialRuang?: RoomId;
@@ -167,7 +182,7 @@ export function BookingWizard({
   const selectedAddons = addons.filter((addon) => addonIds.includes(addon.id));
   const addonTotal = selectedAddons.reduce((sum, addon) => sum + addon.harga, 0);
   const total = (pkg?.harga ?? 0) + addonTotal;
-  const dp = Math.round((total * BOOKING_CONFIG.dpPercent) / 100);
+  const dp = Math.round((total * dpPercent) / 100);
 
   // Derived guard: a hold that expired while the user was on step 3 must not
   // let them pay for a slot they no longer own.
@@ -231,8 +246,8 @@ export function BookingWizard({
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = "Format email tidak valid.";
     const people = Number(jumlahOrang);
     if (!Number.isInteger(people) || people < 1) next.jumlahOrang = "Minimal 1 orang.";
-    else if (people > BOOKING_CONFIG.maxPeople) {
-      next.jumlahOrang = `Maksimal ${BOOKING_CONFIG.maxPeople} orang.`;
+    else if (people > maxPeople) {
+      next.jumlahOrang = `Maksimal ${maxPeople} orang.`;
     }
     if (!setuju) next.setuju = "Centang persetujuan Syarat & Ketentuan.";
     setErrors(next);
@@ -312,7 +327,7 @@ export function BookingWizard({
   }
 
   if (step === 5 && confirmation) {
-    return <Confirmation data={confirmation} packages={packages} />;
+    return <Confirmation data={confirmation} packages={packages} payment={payment} />;
   }
 
   return (
@@ -427,7 +442,7 @@ export function BookingWizard({
             </h2>
             <p className="mt-2 text-sm text-(--pub-text-on-light-muted)">
               Durasi paket {pkg?.nama}: {Math.round((pkg?.durasiMenit ?? 0) / 60)} jam. Slot yang
-              kamu pilih ditahan {BOOKING_CONFIG.holdMinutes} menit.
+              kamu pilih ditahan {holdMinutes} menit.
             </p>
 
             {notice ? (
@@ -442,7 +457,7 @@ export function BookingWizard({
                         type="button"
                         onClick={() => {
                           setWaktu(slot);
-                          setHoldExpires(Date.now() + BOOKING_CONFIG.holdMinutes * 60_000);
+                          setHoldExpires(Date.now() + holdMinutes * 60_000);
                           setNotice(null);
                           setSuggestions([]);
                         }}
@@ -462,6 +477,8 @@ export function BookingWizard({
                 tanggal={tanggal}
                 waktu={waktu}
                 ruang={ruang}
+                closedWeekdays={closedWeekdays}
+                holdMinutes={holdMinutes}
                 onChange={(next) => {
                   if (next.tanggal !== undefined) setTanggal(next.tanggal);
                   if (next.waktu !== undefined) setWaktu(next.waktu);
@@ -537,7 +554,7 @@ export function BookingWizard({
                   id="bk-people"
                   type="number"
                   min={1}
-                  max={BOOKING_CONFIG.maxPeople}
+                  max={maxPeople}
                   value={jumlahOrang}
                   onChange={(event) => setJumlahOrang(event.target.value)}
                   className={FIELD}
@@ -694,6 +711,7 @@ export function BookingWizard({
           addons={selectedAddons}
           total={total}
           dp={dp}
+          dpPercent={dpPercent}
           tanggal={tanggal}
           waktu={waktu}
           ruang={ruang}
@@ -790,6 +808,7 @@ function BookingSummary({
   addons,
   total,
   dp,
+  dpPercent,
   tanggal,
   waktu,
   ruang,
@@ -800,6 +819,7 @@ function BookingSummary({
   addons: { id: string; nama: string; harga: number }[];
   total: number;
   dp: number;
+  dpPercent: number;
   tanggal: string;
   waktu: string;
   ruang: string;
@@ -840,7 +860,7 @@ function BookingSummary({
               </div>
               <div className="mt-3 flex justify-between gap-4 border-t-2 border-(--pub-copper-500) pt-3">
                 <dt className="text-(--pub-text-on-light)">
-                  DP {BOOKING_CONFIG.dpPercent}%
+                  DP {dpPercent}%
                 </dt>
                 <dd className="font-semibold tabular-nums text-(--pub-text-on-light)">
                   {formatRupiah(dp)}
@@ -873,7 +893,20 @@ function BookingSummary({
   );
 }
 
-function Confirmation({ data, packages }: { data: Confirmation; packages: Package[] }) {
+function Confirmation({
+  data,
+  packages,
+  payment,
+}: {
+  data: Confirmation;
+  packages: Package[];
+  payment: {
+    bankName: string;
+    accountNumber: string;
+    accountHolder: string;
+    instructions: string;
+  };
+}) {
   const pkg = packages.find((entry) => entry.id === data.paketId);
   const summary = `Booking ${data.kode} — ${pkg?.nama ?? ""} pada ${formatTanggal(data.tanggal)} pukul ${data.waktu} di ${roomName(data.ruang)}. DP ${formatRupiah(data.dp)}.`;
 
@@ -918,8 +951,35 @@ function Confirmation({ data, packages }: { data: Confirmation; packages: Packag
 
         <div className="mt-6 border-l-2 border-(--pub-copper-500) bg-(--pub-sand-100) px-4 py-4 text-sm">
           <p className="font-medium text-(--pub-text-on-light)">Cara membayar DP</p>
-          <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-(--pub-text-on-light-muted)">
-            <li>Hubungi admin lewat WhatsApp di bawah untuk mendapat nomor rekening studio.</li>
+          {payment.bankName || payment.accountNumber ? (
+            <dl className="mt-3 space-y-1 text-(--pub-text-on-light-muted)">
+              {payment.bankName ? (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt>Bank</dt>
+                  <dd className="font-medium text-(--pub-text-on-light)">{payment.bankName}</dd>
+                </div>
+              ) : null}
+              {payment.accountNumber ? (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt>Nomor rekening</dt>
+                  <dd className="font-mono font-medium text-(--pub-text-on-light)">{payment.accountNumber}</dd>
+                </div>
+              ) : null}
+              {payment.accountHolder ? (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt>Atas nama</dt>
+                  <dd className="font-medium text-(--pub-text-on-light)">{payment.accountHolder}</dd>
+                </div>
+              ) : null}
+            </dl>
+          ) : null}
+          {payment.instructions ? (
+            <p className="mt-3 whitespace-pre-line text-(--pub-text-on-light-muted)">{payment.instructions}</p>
+          ) : null}
+          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-(--pub-text-on-light-muted)">
+            {payment.bankName || payment.accountNumber ? null : (
+              <li>Hubungi admin lewat WhatsApp di bawah untuk mendapat nomor rekening studio.</li>
+            )}
             <li>
               Transfer DP <strong className="font-medium text-(--pub-text-on-light)">{formatRupiah(data.dp)}</strong>{" "}
               sesuai instruksi admin.

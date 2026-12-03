@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  BOOKING_CONFIG,
   ROOMS,
   jakartaToday,
   type Availability,
@@ -24,6 +23,8 @@ type Props = {
   tanggal: string;
   waktu: string;
   ruang: RoomId;
+  closedWeekdays: number[];
+  holdMinutes: number;
   onChange: (next: { tanggal?: string; waktu?: string; ruang?: RoomId }) => void;
   onHoldChange: (expiresAt: number | null) => void;
 };
@@ -41,15 +42,22 @@ function monthMatrix(year: number, month: number) {
   return cells;
 }
 
-function isClosedDay(iso: string) {
-  return (BOOKING_CONFIG.closedWeekdays as readonly number[]).includes(
-    new Date(`${iso}T12:00:00+07:00`).getDay(),
-  );
+function isClosedDay(iso: string, closedWeekdays: number[]) {
+  return closedWeekdays.includes(new Date(`${iso}T12:00:00+07:00`).getDay());
 }
 
 /** Calendar + slot picker. Fetch happens per (date, package, room) and is
  *  re-run when the tab regains focus, so a slot taken elsewhere shows up. */
-export function CalendarSlotPicker({ paketId, tanggal, waktu, ruang, onChange, onHoldChange }: Props) {
+export function CalendarSlotPicker({
+  paketId,
+  tanggal,
+  waktu,
+  ruang,
+  closedWeekdays,
+  holdMinutes,
+  onChange,
+  onHoldChange,
+}: Props) {
   const today = jakartaToday();
   const [cursor, setCursor] = useState(() => {
     const base = tanggal || today;
@@ -124,7 +132,7 @@ export function CalendarSlotPicker({ paketId, tanggal, waktu, ruang, onChange, o
   }, [holdExpires, onHoldChange]);
 
   function selectDate(iso: string) {
-    if (iso < today || isClosedDay(iso)) return;
+    if (iso < today || isClosedDay(iso, closedWeekdays)) return;
     onChange({ tanggal: iso, waktu: "" });
   }
 
@@ -219,9 +227,9 @@ export function CalendarSlotPicker({ paketId, tanggal, waktu, ruang, onChange, o
                 type="button"
                 data-date={iso}
                 onClick={() => selectDate(iso)}
-                disabled={iso < today || isClosedDay(iso)}
+                disabled={iso < today || isClosedDay(iso, closedWeekdays)}
                 aria-pressed={tanggal === iso}
-                aria-label={`${new Date(`${iso}T12:00:00+07:00`).getDate()} ${monthLabel}${isClosedDay(iso) ? ", studio tutup" : ""}`}
+                aria-label={`${new Date(`${iso}T12:00:00+07:00`).getDate()} ${monthLabel}${isClosedDay(iso, closedWeekdays) ? ", studio tutup" : ""}`}
                 className={`aspect-square rounded-[2px] text-sm tabular-nums transition-colors ${
                   tanggal === iso
                     ? "bg-(--pub-copper-600) text-white"
@@ -331,9 +339,9 @@ export function CalendarSlotPicker({ paketId, tanggal, waktu, ruang, onChange, o
                           onClick={() => {
                             if (slot.status !== "TERSEDIA") return;
                             onChange({ waktu: slot.waktu });
-                            const expires = Date.now() + BOOKING_CONFIG.holdMinutes * 60_000;
+                            const expires = Date.now() + holdMinutes * 60_000;
                             setHoldExpires(expires);
-                            setRemaining(BOOKING_CONFIG.holdMinutes * 60);
+                            setRemaining(holdMinutes * 60);
                             onHoldChange(expires);
                           }}
                           disabled={slot.status !== "TERSEDIA"}

@@ -62,8 +62,26 @@ test("a 2-hour session blocks its own and overlapping start times", () => {
   }
 });
 
-test("reschedule needs an active booking and at least 48 hours", () => {
-  // Session 2026-12-04 09:00 WIB; now is 2026-12-01 10:00 WIB.
+test("dashboard policy changes hours, step, and closed weekdays", () => {
+  const policy = {
+    openHour: 10,
+    closeHour: 16,
+    slotStepMinutes: 60,
+    maxPeople: 8,
+    holdMinutes: 15,
+    closedWeekdays: [5],
+  };
+  const friday = computeAvailability("2026-12-04", { id: "p", durasiMenit: 60 }, ROOM, NOW, new Set(), false, policy);
+  assert.match(friday.closed ?? "", /tutup/);
+
+  const monday = computeAvailability("2026-12-07", { id: "p", durasiMenit: 60 }, ROOM, NOW, new Set(), false, policy);
+  assert.deepEqual(
+    monday.slots.filter((slot) => slot.status === "TERSEDIA").map((slot) => slot.waktu),
+    ["10:00", "11:00", "12:00", "13:00", "14:00", "15:00"],
+  );
+});
+
+test("reschedule needs an active booking and at least 48 hours", () => {  // Session 2026-12-04 09:00 WIB; now is 2026-12-01 10:00 WIB.
   const now = new Date("2026-12-01T03:00:00.000Z");
   assert.equal(rescheduleBlockedReason("CONFIRMED", "2026-12-04", "09:00", now), null);
   assert.match(rescheduleBlockedReason("PENDING", "2026-12-02", "09:00", now) ?? "", /2 hari/);

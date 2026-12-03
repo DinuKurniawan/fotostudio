@@ -14,6 +14,7 @@ import {
   rescheduleBlockedReason,
 } from "@/lib/booking";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
+import { getBookingSettings } from "@/lib/settings-store";
 import { notifyStudio } from "@/lib/notify";
 
 const kodeSchema = z.string().regex(/^BKG-\d{6}$/, "Format kode booking tidak valid.");
@@ -126,6 +127,7 @@ export async function POST(request: Request) {
 
     // Serialise moves of this booking (the once-only limit) and of the target
     // room-day (the slot), then re-check both inside the transaction.
+    const step = (await getBookingSettings()).slotStepMinutes;
     const outcome = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`reschedule:${booking.id}`})::bigint)`;
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`booking:${data.tanggal}:${booking.ruang}`})::bigint)`;
@@ -141,10 +143,11 @@ export async function POST(request: Request) {
       });
       if (used >= RESCHEDULE_CONFIG.maxPerBooking) return "limit" as const;
 
-      const busy = await busySlots(tx, data.tanggal, booking.ruang, booking.id);
+      const busy = await busySlots(tx, data.tanggal, booking.ruang, booking.id, step);
       const wanted = occupiedStarts(
         data.waktu,
         await packageDurationFor(tx, booking.paketId, booking.paketNama),
+        step,
       );
       if (wanted.some((start) => busy.has(start))) return "slot" as const;
 

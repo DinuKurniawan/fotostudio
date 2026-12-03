@@ -15,7 +15,7 @@ import {
   nextKode,
   slotLockKey,
 } from "@/lib/booking-store";
-import { BOOKING_CONFIG, ROOMS, occupiedStarts } from "@/lib/booking";
+import { ROOMS, occupiedStarts } from "@/lib/booking";
 import { notifyStudio } from "@/lib/notify";
 import { jakartaToday } from "./format";
 import {
@@ -44,6 +44,7 @@ import {
   type EditableLegalDoc,
 } from "@/lib/content";
 import { writeContentSetting } from "@/lib/content-store";
+import { getBookingSettings, getPaymentSettings } from "@/lib/settings-store";
 import type { BookingStatus, PaymentMethod } from "@/generated/prisma/enums";
 
 /** Server actions for the dashboard. Each one re-reads the session, because a
@@ -180,13 +181,14 @@ export async function createManualBooking(formData: FormData) {
   if (!Number.isFinite(total) || total < 0) throw new Error("Total tidak valid");
   const tanggal = dateOnly(tanggalRaw);
 
-  const dp = Math.round(total * 0.3);
+  const dp = Math.round((total * (await getPaymentSettings()).dpPercent) / 100);
+  const step = (await getBookingSettings()).slotStepMinutes;
   const catalog = await prisma.package.findFirst({
     where: { nama: paketNama },
     select: { id: true, durasiMenit: true },
   });
   const paketId = catalog?.id ?? "manual";
-  const wanted = occupiedStarts(waktu, catalog?.durasiMenit ?? BOOKING_CONFIG.slotStepMinutes);
+  const wanted = occupiedStarts(waktu, catalog?.durasiMenit ?? step, step);
   const slotTaken = new Error(`Slot ${waktu} di ${ruang} sudah terisi.`);
 
   let booking: { id: string; kode: string } | null = null;
@@ -196,7 +198,7 @@ export async function createManualBooking(formData: FormData) {
     try {
       const created = await prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${slotLockKey(tanggalRaw, ruang)})::bigint)`;
-        const busy = await busySlots(tx, tanggalRaw, ruang);
+        const busy = await busySlots(tx, tanggalRaw, ruang, undefined, step);
         if (wanted.some((start) => busy.has(start))) return null;
         if (await isDateBlocked(tx, tanggalRaw)) throw new DateBlockedError();
 
@@ -272,13 +274,14 @@ export async function createInvoice(formData: FormData) {
   });
   const nomor = `${prefix}${String(Number(last?.nomor.slice(prefix.length) ?? 0) + 1).padStart(4, "0")}`;
   const paid = booking.payments.reduce((sum, payment) => sum + payment.jumlah, 0);
+  const paymentSettings = await getPaymentSettings();
   const invoice = await prisma.invoice.create({
     data: {
       nomor,
       bookingId: booking.id,
       total: booking.total,
       terbayar: paid,
-      jatuhTempo: new Date(Date.now() + 7 * 86_400_000),
+      jatuhTempo: new Date(Date.now() + paymentSettings.dueDays * 86_400_000),
       status: paid >= booking.total ? "PAID" : "SENT",
     },
   });

@@ -7,6 +7,7 @@ import {
   type Availability,
   type BookingFormInput,
 } from "./booking";
+import { getBookingSettings } from "@/lib/settings-store";
 
 type Db = Prisma.TransactionClient;
 
@@ -109,6 +110,7 @@ export async function busySlots(
   tanggal: string,
   ruang: string,
   excludeId?: string,
+  step?: number,
 ): Promise<Set<string>> {
   const rows = await db.booking.findMany({
     where: {
@@ -125,7 +127,7 @@ export async function busySlots(
   const catalog = await packageDurations(db);
   const busy = new Set<string>();
   for (const row of rows) {
-    for (const start of occupiedStarts(row.waktu, durationOf(row, catalog))) {
+    for (const start of occupiedStarts(row.waktu, durationOf(row, catalog), step)) {
       busy.add(start);
     }
   }
@@ -139,13 +141,14 @@ export async function getAvailability(
   /** The booking being moved still blocks its old slot; leave it out. */
   excludeId?: string,
 ): Promise<Availability> {
+  const policy = await getBookingSettings();
   const [pkg, busy, blocked] = await Promise.all([
     prisma.package.findUnique({ where: { id: paketId }, select: { id: true, durasiMenit: true } }),
-    busySlots(prisma, tanggal, ruang, excludeId),
+    busySlots(prisma, tanggal, ruang, excludeId, policy.slotStepMinutes),
     prisma.blockedDate.findUnique({ where: { tanggal: dayOf(tanggal) }, select: { id: true } }),
   ]);
   if (!pkg) throw new Error("Paket tidak ditemukan.");
-  return computeAvailability(tanggal, pkg, ruang, new Date(), busy, Boolean(blocked));
+  return computeAvailability(tanggal, pkg, ruang, new Date(), busy, Boolean(blocked), policy);
 }
 
 export async function suggestFreeSlots(
@@ -154,10 +157,13 @@ export async function suggestFreeSlots(
   ruang: string,
   waktu: string,
 ): Promise<string[]> {
-  const pkg = await prisma.package.findUnique({
-    where: { id: paketId },
-    select: { id: true, durasiMenit: true },
-  });
+  const [pkg, policy] = await Promise.all([
+    prisma.package.findUnique({
+      where: { id: paketId },
+      select: { id: true, durasiMenit: true },
+    }),
+    getBookingSettings(),
+  ]);
   if (!pkg) return [];
   return suggestSlots(
     tanggal,
@@ -165,7 +171,8 @@ export async function suggestFreeSlots(
     ruang,
     waktu,
     new Date(),
-    await busySlots(prisma, tanggal, ruang),
+    await busySlots(prisma, tanggal, ruang, undefined, policy.slotStepMinutes),
+    policy,
   );
 }
 
@@ -196,7 +203,8 @@ export async function createBooking(
   });
   const knownIds = new Set(known.map((addon) => addon.id));
   const addons = [...new Set(data.addons)].filter((id) => knownIds.has(id));
-  const wanted = occupiedStarts(data.waktu, pkg.durasiMenit);
+  const step = (await getBookingSettings()).slotStepMinutes;
+  const wanted = occupiedStarts(data.waktu, pkg.durasiMenit, step);
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const kode = await nextKode(prisma);
@@ -204,7 +212,7 @@ export async function createBooking(
       await prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${slotLockKey(data.tanggal, data.ruang)})::bigint)`;
 
-        const busy = await busySlots(tx, data.tanggal, data.ruang);
+        const busy = await busySlots(tx, data.tanggal, data.ruang, undefined, step);
         if (wanted.some((start) => busy.has(start))) throw new SlotTakenError();
         if (await isDateBlocked(tx, data.tanggal)) throw new DateBlockedError();
 

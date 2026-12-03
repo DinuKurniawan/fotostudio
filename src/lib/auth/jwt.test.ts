@@ -7,7 +7,7 @@ process.env.JWT_SECRET = SECRET;
 
 test("round-trips a session token", async () => {
   const token = await signSessionToken("user_123", "OWNER");
-  assert.deepEqual(await verifySessionToken(token), { userId: "user_123", role: "OWNER" });
+  assert.deepEqual(await verifySessionToken(token), { userId: "user_123", role: "OWNER", epoch: 0 });
 });
 
 test("rejects missing, garbage, and tampered tokens", async () => {

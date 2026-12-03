@@ -18,7 +18,15 @@ type BookingSummary = {
 const inputClass =
   "mt-1.5 h-12 w-full rounded-[2px] border border-(--pub-border-strong) bg-white px-3 text-[15px] text-(--pub-ink-900) outline-none focus:border-(--pub-ink-900) focus:ring-2 focus:ring-(--pub-ink-900)/20";
 
-export function RescheduleForm({ initialKode }: { initialKode: string }) {
+export function RescheduleForm({
+  initialKode,
+  closedWeekdays,
+  holdMinutes,
+}: {
+  initialKode: string;
+  closedWeekdays: number[];
+  holdMinutes: number;
+}) {
   const [kode, setKode] = useState(initialKode);
   const [email, setEmail] = useState("");
   const [booking, setBooking] = useState<BookingSummary | null>(null);
@@ -129,6 +137,8 @@ export function RescheduleForm({ initialKode }: { initialKode: string }) {
               ruang={booking.ruang}
               tanggal={tanggal}
               waktu={waktu}
+              closedWeekdays={closedWeekdays}
+              holdMinutes={holdMinutes}
               onChange={(next) => {
                 if (next.tanggal !== undefined) {
                   setTanggal(next.tanggal);

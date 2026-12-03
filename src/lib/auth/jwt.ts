@@ -15,10 +15,19 @@ function getSecret(): Uint8Array {
 export type SessionClaims = {
   userId: string;
   role: UserRole;
+  /** Session generation; bumped when the user revokes other devices. */
+  epoch: number;
+  /** Device row id in the session list; absent on tokens issued before it. */
+  sid?: string;
 };
 
-export async function signSessionToken(userId: string, role: UserRole): Promise<string> {
-  return new SignJWT({ role })
+export async function signSessionToken(
+  userId: string,
+  role: UserRole,
+  epoch = 0,
+  sid?: string,
+): Promise<string> {
+  return new SignJWT({ role, epoch, ...(sid ? { sid } : {}) })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(userId)
     .setIssuer(ISSUER)
@@ -35,7 +44,35 @@ export async function verifySessionToken(token: string | undefined): Promise<Ses
       issuer: ISSUER,
     });
     if (!payload.sub || typeof payload.role !== "string") return null;
-    return { userId: payload.sub, role: payload.role as UserRole };
+    const epoch =
+      typeof payload.epoch === "number" && Number.isInteger(payload.epoch) && payload.epoch >= 0
+        ? payload.epoch
+        : 0;
+    const sid = typeof payload.sid === "string" && /^[a-f0-9]{32}$/.test(payload.sid) ? payload.sid : undefined;
+    return { userId: payload.sub, role: payload.role as UserRole, epoch, ...(sid ? { sid } : {}) };
+  } catch {
+    return null;
+  }
+}
+
+/** Short-lived proof that the password step succeeded, used between the two
+ *  login submissions. It can only complete a login, nothing else. */
+export async function signTwoFactorToken(userId: string): Promise<string> {
+  return new SignJWT({ purpose: "2fa" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(userId)
+    .setIssuer(ISSUER)
+    .setIssuedAt()
+    .setExpirationTime("10m")
+    .sign(getSecret());
+}
+
+export async function verifyTwoFactorToken(token: string): Promise<string | null> {
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, getSecret(), { algorithms: ["HS256"], issuer: ISSUER });
+    if (payload.purpose !== "2fa" || !payload.sub) return null;
+    return payload.sub;
   } catch {
     return null;
   }

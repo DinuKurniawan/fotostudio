@@ -3,14 +3,13 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { requireUser } from "@/lib/auth/session";
 import { getAlertCounts } from "@/lib/dashboard/queries";
+import { THEME_COOKIE } from "@/lib/dashboard/theme";
 import { DashboardShell } from "@/components/dashboard/shell";
 
 export const metadata: Metadata = {
   title: "Dashboard — Lenscraft",
   robots: { index: false, follow: false },
 };
-
-const THEME_COOKIE = "lc-dashboard-theme";
 
 /** The session read is request-scoped, so it lives behind Suspense (the shell
  *  still prerenders) — see next/dist/docs/…/authentication-with-cache-components.md */
@@ -34,7 +33,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
 async function AuthShell({ theme, children }: { theme: "light" | "dark"; children: React.ReactNode }) {
   const user = await requireUser();
-  const alerts = await getAlertCounts(user.role);
+  const alerts = await getAlertCounts(user.role, user.id);
   return (
     <DashboardShell
       user={{ name: user.name, email: user.email, role: user.role }}

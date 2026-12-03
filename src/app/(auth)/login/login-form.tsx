@@ -40,10 +40,38 @@ export function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [jawaban, setJawaban] = useState("");
+  const [otp, setOtp] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   return (
     <form action={action} className="flex flex-col">
+      {state.twoFactor ? (
+        <fieldset className="flex flex-col">
+          <input type="hidden" name="twoFactorToken" value={state.twoFactor.token} />
+          <p className="text-[13px] leading-5 text-(--dash-text-secondary)">
+            Kata sandi benar. Masukkan kode 6 digit dari aplikasi authenticator, atau salah satu
+            kode pemulihan.
+          </p>
+          <label
+            htmlFor="otp"
+            className="mt-4 mb-1.5 text-[13px] font-medium text-(--dash-text-secondary)"
+          >
+            Kode verifikasi
+          </label>
+          <input
+            id="otp"
+            name="otp"
+            autoFocus
+            required
+            autoComplete="one-time-code"
+            maxLength={17}
+            value={otp}
+            onChange={(event) => setOtp(event.target.value)}
+            className={`${FIELD} tracking-[0.12em]`}
+          />
+        </fieldset>
+      ) : (
+        <>
       <label htmlFor="email" className="mb-1.5 text-[13px] font-medium text-(--dash-text-secondary)">
         Email
       </label>
@@ -86,6 +114,8 @@ export function LoginForm() {
           <Eye open={showPassword} />
         </button>
       </div>
+        </>
+      )}
 
       {state.challenge ? (
         <fieldset className="mt-5 rounded-[12px] border border-(--dash-border) bg-(--dash-surface-muted) px-4 py-3.5">
@@ -140,6 +170,8 @@ export function LoginForm() {
             </svg>
             Memeriksa…
           </>
+        ) : state.twoFactor ? (
+          "Verifikasi"
         ) : (
           "Masuk"
         )}

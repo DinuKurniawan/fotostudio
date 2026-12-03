@@ -19,6 +19,15 @@ export const BOOKING_CONFIG = {
 /** Reschedule policy: free, once, and at least two days before the session. */
 export const RESCHEDULE_CONFIG = { minHours: 48, maxPerBooking: 1 } as const;
 
+export type BookingPolicy = {
+  openHour: number;
+  closeHour: number;
+  slotStepMinutes: number;
+  maxPeople: number;
+  holdMinutes: number;
+  closedWeekdays: readonly number[];
+};
+
 /** Session start in Jakarta (+07:00) as an absolute instant. */
 export function sessionStart(tanggal: string, waktu: string): Date {
   return new Date(`${tanggal}T${waktu}:00+07:00`);
@@ -120,13 +129,16 @@ export function computeAvailability(
   busy: ReadonlySet<string> = new Set(),
   /** Date blocked by the studio from the dashboard (`blocked_dates`). */
   blocked = false,
+  /** Dashboard-managed hours; defaults keep the public site working even when
+   *  the settings row is missing or invalid. */
+  policy: BookingPolicy = BOOKING_CONFIG,
 ): Availability {
   if (!isRoomId(ruang)) throw new HttpError(404, "Ruang tidak ditemukan.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) throw new HttpError(400, "Format tanggal harus YYYY-MM-DD.");
 
   const today = jakartaToday(now);
   const closedReason =
-    (BOOKING_CONFIG.closedWeekdays as readonly number[]).includes(weekdayOf(tanggal))
+    (policy.closedWeekdays as readonly number[]).includes(weekdayOf(tanggal))
       ? "Studio tutup pada hari ini."
       : blocked || (BOOKING_CONFIG.blockedDates as readonly string[]).includes(tanggal)
         ? "Tanggal ini diblokir untuk acara internal."
@@ -136,9 +148,9 @@ export function computeAvailability(
 
   const duration = pkg.durasiMenit;
   const slots: Slot[] = [];
-  const lastStart = BOOKING_CONFIG.closeHour * 60 - duration;
+  const lastStart = policy.closeHour * 60 - duration;
 
-  for (let start = BOOKING_CONFIG.openHour * 60; start <= lastStart; start += BOOKING_CONFIG.slotStepMinutes) {
+  for (let start = policy.openHour * 60; start <= lastStart; start += policy.slotStepMinutes) {
     const waktu = toTime(start);
     if (closedReason) {
       slots.push({ waktu, status: "DITUTUP", reason: closedReason });
@@ -166,9 +178,13 @@ export function computeAvailability(
 
 /** Start times a session occupies — a 2-hour session starting at 09:00 also
  *  rules out 09:30 and 10:00, not just its own start. */
-export function occupiedStarts(waktu: string, durasiMenit: number): string[] {
+export function occupiedStarts(
+  waktu: string,
+  durasiMenit: number,
+  step: number = BOOKING_CONFIG.slotStepMinutes,
+): string[] {
   const starts: string[] = [];
-  for (let offset = 0; offset < durasiMenit; offset += BOOKING_CONFIG.slotStepMinutes) {
+  for (let offset = 0; offset < durasiMenit; offset += step) {
     starts.push(toTime(toMinutes(waktu) + offset));
   }
   return starts;
@@ -182,9 +198,10 @@ export function suggestSlots(
   waktu: string,
   now = new Date(),
   busy: ReadonlySet<string> = new Set(),
+  policy: BookingPolicy = BOOKING_CONFIG,
 ): string[] {
   const requested = toMinutes(waktu);
-  return computeAvailability(tanggal, pkg, ruang, now, busy)
+  return computeAvailability(tanggal, pkg, ruang, now, busy, false, policy)
     .slots.filter((slot) => slot.status === "TERSEDIA")
     .sort(
       (a, b) => Math.abs(toMinutes(a.waktu) - requested) - Math.abs(toMinutes(b.waktu) - requested),
@@ -220,9 +237,13 @@ export const bookingFormSchema = requestSchema.extend({
 
 export type BookingFormInput = z.infer<typeof bookingFormSchema>;
 
-export function priceOf(pkg: { harga: number }, addonTotal: number) {
+export function priceOf(
+  pkg: { harga: number },
+  addonTotal: number,
+  dpPercent: number = BOOKING_CONFIG.dpPercent,
+) {
   const total = pkg.harga + addonTotal;
-  const dp = Math.round((total * BOOKING_CONFIG.dpPercent) / 100);
+  const dp = Math.round((total * dpPercent) / 100);
   return { total, dp, sisa: total - dp };
 }
 
