@@ -125,13 +125,13 @@ export function DashboardShell({
 
   return (
     <div className="min-h-dvh bg-(--dash-bg) lg:p-6">
-      <div className="mx-auto flex min-h-dvh max-w-[1440px] flex-col rounded-none bg-(--dash-surface) p-4 sm:p-6 lg:min-h-[calc(100dvh-48px)] lg:rounded-(--dash-radius-shell)">
+      <div className="mx-auto flex min-h-dvh max-w-[1440px] flex-col rounded-none bg-(--dash-surface) p-4 sm:p-6 lg:min-h-[calc(100dvh-48px)] lg:overflow-clip lg:rounded-(--dash-radius-shell)">
         <a href="#dash-main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[70] focus:rounded-(--dash-radius-pill) focus:bg-(--dash-ink) focus:px-4 focus:py-2 focus:text-white">
           Lewati ke konten utama
         </a>
 
         {/* Topbar — three capsules (DESIGN-DASHBOARD.md §3.1) */}
-        <header className="flex items-center gap-2 sm:gap-3">
+        <header className="sticky top-0 z-20 flex items-center gap-2 bg-(--dash-surface) pb-5 sm:gap-3 lg:-mt-6 lg:pt-6 lg:top-6">
           <Link
             href="/dashboard"
             className="flex h-14 shrink-0 items-center gap-2.5 rounded-(--dash-radius-pill) bg-(--dash-surface-muted) px-3 sm:px-5"
@@ -266,9 +266,9 @@ export function DashboardShell({
           </div>
         </header>
 
-        <div className="flex flex-1 gap-5 pt-5">
+        <div className="flex flex-1 gap-5">
           {/* Icon rail — §3.1 */}
-          <nav aria-label="Navigasi samping" className="hidden w-14 shrink-0 flex-col items-center gap-2 rounded-(--dash-radius-pill) bg-(--dash-surface-muted) py-2 lg:flex">
+          <nav aria-label="Navigasi samping" className="hidden w-14 shrink-0 flex-col items-center gap-2 rounded-(--dash-radius-pill) bg-(--dash-surface-muted) py-2 lg:sticky lg:top-[124px] lg:flex lg:h-[calc(100dvh-172px)] lg:self-start">
             <div className="flex flex-col gap-1">
               {nav.map((item) => {
                 const active = isActive(pathname, item.href);
