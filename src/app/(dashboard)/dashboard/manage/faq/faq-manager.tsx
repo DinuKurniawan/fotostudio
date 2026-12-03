@@ -53,6 +53,9 @@ export function FaqManager({
     jawab: string;
     tampil: boolean;
   } | null>(null);
+  const [deletingGroup, setDeletingGroup] = useState<string | null>(null);
+
+  const deleting = deletingGroup ? data.find((group) => group.id === deletingGroup) : undefined;
 
   const quickGroup = quick ? data.find((group) => group.id === quick.groupId) : undefined;
   const quickValid =
@@ -89,6 +92,12 @@ export function FaqManager({
     });
     setQuick(null);
     reveal(`faq-item-${id}`, 'input[placeholder="Pertanyaan"]');
+  }
+
+  function removeGroup() {
+    if (!deletingGroup) return;
+    patchFaq((draft) => draft.filter((group) => group.id !== deletingGroup));
+    setDeletingGroup(null);
   }
 
   return (
@@ -146,7 +155,7 @@ export function FaqManager({
                   disabled={!canEdit}
                   onUp={groupIndex > 0 ? () => patchFaq((draft) => moveItem(draft, groupIndex, -1)) : undefined}
                   onDown={groupIndex < data.length - 1 ? () => patchFaq((draft) => moveItem(draft, groupIndex, 1)) : undefined}
-                  onDelete={() => patchFaq((draft) => draft.filter((_, i) => i !== groupIndex))}
+                  onDelete={() => setDeletingGroup(group.id)}
                 />
               </div>
 
@@ -293,6 +302,35 @@ export function FaqManager({
             </label>
           </form>
         ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(deleting)}
+        onClose={() => setDeletingGroup(null)}
+        title="Hapus kelompok?"
+        danger
+        footer={
+          <>
+            <button type="button" className={secondaryButton} onClick={() => setDeletingGroup(null)}>
+              Batal
+            </button>
+            <button
+              type="button"
+              className="h-11 rounded-(--dash-radius-pill) bg-(--dash-danger) px-5 text-[14px] font-medium text-white disabled:opacity-50"
+              onClick={removeGroup}
+            >
+              Hapus kelompok
+            </button>
+          </>
+        }
+      >
+        <p>
+          Kelompok <strong className="text-(--dash-ink)">{deleting?.nama}</strong>{" "}
+          {deleting && deleting.items.length > 0
+            ? `beserta ${deleting.items.length} pertanyaan di dalamnya akan dihapus.`
+            : "akan dihapus."}
+        </p>
+        <p className="mt-2">Perubahan baru tersimpan di situs publik setelah kamu menekan Simpan perubahan.</p>
       </Modal>
 
       <SaveBar pending={faqPending} canEdit={canEdit} onSave={saveFaq} />
