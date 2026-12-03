@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/public/site-footer";
 import { SectionTabs } from "@/components/public/section-tabs";
 import { PackageCard } from "@/components/public/package-card";
 import { PackageCompare } from "@/components/public/package-compare";
+import { ToggleAddonButton } from "@/components/public/booking-selection";
 import { CtaBand } from "@/components/public/cta-band";
 import { ArrowRight } from "@/components/public/icons";
 import { CATEGORIES } from "@/lib/categories";
@@ -161,9 +162,14 @@ export default async function ServicesPage() {
                       {addon.keterangan}
                     </p>
                   </div>
-                  <p className="shrink-0 text-sm tabular-nums text-(--pub-text-on-light)">
-                    {formatRupiah(addon.harga)}
-                  </p>
+                  <div className="flex shrink-0 flex-col items-end gap-2">
+                    <p className="text-sm tabular-nums text-(--pub-text-on-light)">
+                      {formatRupiah(addon.harga)}
+                    </p>
+                    <ToggleAddonButton
+                      addon={{ id: addon.id, nama: addon.nama, harga: addon.harga }}
+                    />
+                  </div>
                 </li>
               ))}
             </ul>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Check } from "./icons";
 import { PromoCountdown } from "./promo-countdown";
+import { TogglePackageButton } from "./booking-selection";
 import {
   formatCetak,
   formatDurasi,
@@ -120,6 +121,7 @@ export function PackageCard({ pkg }: { pkg: Package }) {
         Pilih Paket
         <span className="sr-only"> {pkg.nama}</span>
       </Link>
+      <TogglePackageButton pkg={{ id: pkg.id, nama: pkg.nama, harga: pkg.harga }} />
     </article>
   );
 }

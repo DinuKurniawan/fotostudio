@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { cookies } from "next/headers";
 import { PageHero } from "@/components/public/page-hero";
 import { SiteHeader } from "@/components/public/site-header";
 import { SiteFooter } from "@/components/public/site-footer";
 import { CategoryTabs } from "@/components/public/category-tabs";
+import { ResumeCategory } from "@/components/public/resume-category";
 import { PhotoGallery } from "@/components/public/photo-gallery";
 import { EmptyState } from "@/components/public/empty-state";
 import { categoryOf } from "@/lib/categories";
@@ -15,6 +17,7 @@ import {
   type PublicCategory,
 } from "@/lib/public/queries";
 import { CtaBand } from "@/components/public/cta-band";
+import { PORTFOLIO_CATEGORY_COOKIE } from "@/lib/public-storage";
 
 export const metadata: Metadata = {
   title: "Portofolio — Lenscraft Photography",
@@ -105,7 +108,11 @@ async function PortfolioResults({
 }) {
   const raw = (await searchParams).kategori;
   const slug = Array.isArray(raw) ? raw[0] : raw;
-  const active = categoryOf(slug ?? "")?.slug;
+  /** A functional preference set by CategoryTabs; only used when the URL does
+   *  not already choose a filter, so shared links stay authoritative. */
+  const remembered =
+    slug === undefined ? (await cookies()).get(PORTFOLIO_CATEGORY_COOKIE)?.value : undefined;
+  const active = categoryOf(slug ?? remembered ?? "")?.slug;
   const filtered = active ? photos.filter((photo) => photo.kategori === active) : photos;
   const total = filtered.length;
   const label = active
@@ -116,6 +123,9 @@ async function PortfolioResults({
   return (
     <>
       <CategoryTabs active={active} categories={tabs} />
+      {active ? null : (
+        <ResumeCategory categories={tabs.map(({ slug, name }) => ({ slug, name }))} />
+      )}
       <section className="bg-(--pub-sand-50) py-14 md:py-20" aria-labelledby="gallery-title">
         <div className="mx-auto w-full max-w-[1200px] px-6 md:px-10">
           <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">

@@ -1,8 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { BOOKING_CONFIG, ROOMS, type RoomId } from "@/lib/booking";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BOOKING_CONFIG, ROOMS, isRoomId, type RoomId } from "@/lib/booking";
 import { formatRupiah, type AddOn, type Package } from "@/lib/packages";
+import {
+  clearBookingDraft,
+  clearBookingSelection,
+  readBookingDraft,
+  readBookingSelection,
+  writeBookingDraft,
+} from "@/lib/public-storage";
 import { CATEGORIES } from "@/lib/categories";
 import { whatsappLink } from "@/lib/site-config";
 import { CalendarSlotPicker } from "./calendar-slot-picker";
@@ -82,6 +89,78 @@ export function BookingWizard({
   const [notice, setNotice] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+
+  /** Storage is browser-only, so the draft is restored after mount. URL params
+   *  and the consent checkbox are never taken from storage. */
+  const restored = useRef(false);
+  /* eslint-disable react-hooks/set-state-in-effect -- sessionStorage can only be read after hydration */
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+
+    const draft = readBookingDraft();
+    if (draft) {
+      if (!initialPaket && packages.some((entry) => entry.id === draft.paketId)) {
+        setPaketId(draft.paketId);
+      }
+      setAddonIds(draft.addonIds.filter((id) => addons.some((entry) => entry.id === id)));
+      setTanggal(draft.tanggal);
+      // A slot hold cannot survive a reload; the picker asks for a fresh time.
+      if (isRoomId(draft.ruang)) setRuang(draft.ruang);
+      setNama(draft.nama);
+      setWhatsapp(draft.whatsapp);
+      setEmail(draft.email);
+      setJumlahOrang(draft.jumlahOrang || "2");
+      setCatatan(draft.catatan);
+      setKodePromo(draft.kodePromo);
+      setStep(draft.step === 2 || draft.step === 3 ? draft.step : 1);
+      return;
+    }
+
+    const selection = readBookingSelection();
+    if (!selection) return;
+    if (!initialPaket && selection.paket && packages.some((entry) => entry.id === selection.paket?.id)) {
+      setPaketId(selection.paket.id);
+    }
+    setAddonIds(
+      selection.addons
+        .map((entry) => entry.id)
+        .filter((id) => addons.some((addon) => addon.id === id)),
+    );
+  }, [addons, initialPaket, packages]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  useEffect(() => {
+    if (!restored.current || step === 5 || confirmation) return;
+    writeBookingDraft({
+      step: step === 4 ? 3 : step,
+      paketId,
+      addonIds,
+      tanggal,
+      waktu: "",
+      ruang,
+      nama,
+      whatsapp,
+      email,
+      jumlahOrang,
+      catatan,
+      kodePromo,
+      setuju: false,
+    });
+  }, [
+    addonIds,
+    catatan,
+    confirmation,
+    email,
+    jumlahOrang,
+    kodePromo,
+    nama,
+    paketId,
+    ruang,
+    step,
+    tanggal,
+    whatsapp,
+  ]);
 
   const pkg = paketId ? packages.find((entry) => entry.id === paketId) : undefined;
   const selectedAddons = addons.filter((addon) => addonIds.includes(addon.id));
@@ -217,6 +296,8 @@ export function BookingWizard({
         total: result.total ?? total,
         dp: result.dp ?? dp,
       });
+      clearBookingDraft();
+      clearBookingSelection();
       setStep(5);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {

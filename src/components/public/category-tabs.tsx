@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import type { CategorySlug } from "@/lib/categories";
+import { rememberCategory } from "@/lib/public-storage";
 
 type Tab = { slug: CategorySlug; name: string; tab: string };
 
@@ -28,6 +31,7 @@ export function CategoryTabs({ active, categories }: { active?: CategorySlug; ca
               <Link
                 href={item.slug ? `/portofolio?kategori=${item.slug}` : "/portofolio"}
                 scroll={false}
+                onClick={() => rememberCategory(item.slug ?? null)}
                 aria-current={isActive ? "page" : undefined}
                 title={item.name}
                 className={`flex h-14 items-center border-b-2 text-[11px] uppercase tracking-[0.12em] transition-colors ${

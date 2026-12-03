@@ -2,6 +2,7 @@ import Link from "next/link";
 import { siteConfig, whatsappLink } from "@/lib/site-config";
 import { LenscraftMark } from "@/components/brand-mark";
 import { ArrowRight, Mail, MapPin, Phone } from "./icons";
+import { SelectionBar } from "./booking-selection";
 
 export function SiteFooter() {
   const quickLinks = [
@@ -21,7 +22,8 @@ export function SiteFooter() {
   ];
 
   return (
-    <footer className="on-dark bg-(--pub-ink-950) text-white/70">
+    <>
+      <footer className="on-dark bg-(--pub-ink-950) text-white/70">
       <div className="mx-auto w-full max-w-[1200px] px-6 py-16 md:px-10 md:py-20">
         <div className="grid gap-10 md:grid-cols-3 lg:grid-cols-5">
           <div>
@@ -134,6 +136,21 @@ export function SiteFooter() {
           <p>© 2026 {siteConfig.legalName}. Semua hak dilindungi.</p>
           <ul className="flex flex-wrap justify-center gap-4 md:justify-end">
             <li>
+              <Link href="/testimoni" className="hover:text-white">
+                Testimoni
+              </Link>
+            </li>
+            <li>
+              <Link href="/blog" className="hover:text-white">
+                Blog
+              </Link>
+            </li>
+            <li>
+              <Link href="/faq" className="hover:text-white">
+                FAQ
+              </Link>
+            </li>
+            <li>
               <Link href="/syarat-ketentuan" className="hover:text-white">
                 Syarat & Ketentuan
               </Link>
@@ -144,13 +161,15 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
-              <Link href="/faq" className="hover:text-white">
-                FAQ
+              <Link href="/karier" className="hover:text-white">
+                Karier
               </Link>
             </li>
           </ul>
         </div>
       </div>
     </footer>
+    <SelectionBar />
+    </>
   );
 }
