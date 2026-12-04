@@ -13,8 +13,9 @@ export const ABOUT = {
    *  clients, and the operational facts quoted from packages/FAQ/legal. */
   page: {
     hero: {
-      src: "/images/portofolio/studio/mirror-selfie.webp",
-      alt: "Fotografer Lenscraft memotret di ruang studio",
+      // Foto: Neon Wang / Unsplash (Unsplash License).
+      src: "/images/hero-about-studio.webp",
+      alt: "Ruang studio Lenscraft dengan lampu besar, cermin, dan kursi direktur",
     },
     stats: [
       { value: "2016", label: "Studio dibuka" },
