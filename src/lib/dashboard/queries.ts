@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser, type SessionUser } from "@/lib/auth/session";
 import type { UserRole } from "@/generated/prisma/enums";
 import { getNotificationPreferences } from "@/lib/settings-store";
-import { jakartaMonthStart, jakartaToday } from "./format";
+import { jakartaMonthStart, jakartaToday, formatDate, rp } from "./format";
 
 /** Dashboard reads are request-scoped: the whole admin runs on live DB rows.
  *  Nothing here is cached, so a change made in another tab shows on refresh. */
@@ -167,6 +167,159 @@ export async function getAlertCounts(role: UserRole, userId: string, now = new D
   return { messages, bookings, payments };
 }
 
+export type NotificationItem = {
+  id: string;
+  title: string;
+  detail: string;
+  href: string;
+};
+
+export type NotificationSection = {
+  id: "messages" | "bookings" | "invoices" | "payments";
+  title: string;
+  description: string;
+  href: string;
+  count: number;
+  items: NotificationItem[];
+};
+
+/** Actionable items, not an event log: an entry disappears once the underlying
+ *  message/booking/invoice is handled. Preferences still hide whole categories. */
+export async function listNotifications(
+  role: UserRole,
+  userId: string,
+  now = new Date(),
+): Promise<NotificationSection[]> {
+  const prefs = await getNotificationPreferences(userId);
+  const overdueBefore = now;
+  const dayAgo = new Date(now.getTime() - 86_400_000);
+
+  const showMessages = canAccess(role, "inbox") && prefs.messages;
+  const showBookings = canAccess(role, "bookings") && prefs.bookings;
+  const showPayments = canAccess(role, "payments") && prefs.payments;
+
+  const [
+    messageCount,
+    messages,
+    bookingCount,
+    bookings,
+    invoiceCount,
+    invoices,
+    paymentCount,
+    payments,
+  ] = await Promise.all([
+    showMessages ? prisma.message.count({ where: { status: "NEW" } }) : 0,
+    showMessages
+      ? prisma.message.findMany({
+          where: { status: "NEW" },
+          orderBy: { createdAt: "desc" },
+          take: 5,
+          select: { id: true, nama: true, subjek: true },
+        })
+      : [],
+    showBookings ? prisma.booking.count({ where: { status: "PENDING" } }) : 0,
+    showBookings
+      ? prisma.booking.findMany({
+          where: { status: "PENDING" },
+          orderBy: [{ tanggal: "asc" }, { waktu: "asc" }],
+          take: 5,
+          select: { kode: true, nama: true, tanggal: true, waktu: true },
+        })
+      : [],
+    showPayments
+      ? prisma.invoice.count({
+          where: { status: { in: ["SENT", "OVERDUE"] }, jatuhTempo: { lt: overdueBefore } },
+        })
+      : 0,
+    showPayments
+      ? prisma.invoice.findMany({
+          where: { status: { in: ["SENT", "OVERDUE"] }, jatuhTempo: { lt: overdueBefore } },
+          orderBy: { jatuhTempo: "asc" },
+          take: 5,
+          select: {
+            id: true,
+            nomor: true,
+            total: true,
+            terbayar: true,
+            jatuhTempo: true,
+            booking: { select: { kode: true, nama: true } },
+          },
+        })
+      : [],
+    showPayments ? prisma.payment.count({ where: { createdAt: { gte: dayAgo } } }) : 0,
+    showPayments
+      ? prisma.payment.findMany({
+          where: { createdAt: { gte: dayAgo } },
+          orderBy: { createdAt: "desc" },
+          take: 5,
+          select: {
+            id: true,
+            jumlah: true,
+            createdAt: true,
+            booking: { select: { kode: true, nama: true } },
+          },
+        })
+      : [],
+  ]);
+
+  const sections: NotificationSection[] = [
+    {
+      id: "messages",
+      title: "Pesan baru",
+      description: "Inquiry yang belum dibalas.",
+      href: "/dashboard/inbox",
+      count: messageCount,
+      items: messages.map((message) => ({
+        id: message.id,
+        title: message.subjek,
+        detail: message.nama,
+        href: "/dashboard/inbox",
+      })),
+    },
+    {
+      id: "bookings",
+      title: "Booking menunggu konfirmasi",
+      description: "Konfirmasi atau tolak agar klien mendapat kepastian.",
+      href: "/dashboard/bookings",
+      count: bookingCount,
+      items: bookings.map((booking) => ({
+        id: booking.kode,
+        title: `${booking.kode} · ${booking.nama}`,
+        detail: `${formatDate(booking.tanggal)} · ${booking.waktu}`,
+        href: `/dashboard/bookings/${booking.kode}`,
+      })),
+    },
+    {
+      id: "invoices",
+      title: "Invoice lewat jatuh tempo",
+      description: "Tagihan yang perlu ditindaklanjuti.",
+      href: "/dashboard/payments",
+      count: invoiceCount,
+      items: invoices.map((invoice) => ({
+        id: invoice.id,
+        title: `${invoice.nomor} · ${invoice.booking.nama}`,
+        detail: `${rp(invoice.total - invoice.terbayar)} · jatuh tempo ${formatDate(invoice.jatuhTempo)}`,
+        href: "/dashboard/payments",
+      })),
+    },
+    {
+      id: "payments",
+      title: "Pembayaran 24 jam terakhir",
+      description: "Pembayaran yang baru masuk.",
+      href: "/dashboard/payments",
+      count: paymentCount,
+      items: payments.map((payment) => ({
+        id: payment.id,
+        title: `${payment.booking.kode} · ${payment.booking.nama}`,
+        detail: `${rp(payment.jumlah)} · ${formatDate(payment.createdAt)}`,
+        href: "/dashboard/payments",
+      })),
+    },
+  ];
+
+  return sections.filter((section) => section.count > 0);
+}
+
 export async function listBrands() {
   return prisma.brand.findMany({ orderBy: { urutan: "asc" } });
 }
@@ -212,8 +365,10 @@ export async function getMetrics(now = new Date()) {
     newInquiry,
     prevInquiry,
     completed,
-    outstanding,
+    outstandingRows,
     todaySessions,
+    today,
+    upcomingCount,
   ] = await Promise.all([
     prisma.booking.count({ where: { createdAt: { gte: startOfMonth } } }),
     prisma.booking.count({ where: { createdAt: { gte: startOfPrev, lt: startOfMonth } } }),
@@ -222,16 +377,53 @@ export async function getMetrics(now = new Date()) {
     prisma.message.count({ where: { createdAt: { gte: startOfMonth } } }),
     prisma.message.count({ where: { createdAt: { gte: startOfPrev, lt: startOfMonth } } }),
     prisma.booking.count({ where: { status: "COMPLETED", updatedAt: { gte: startOfMonth } } }),
-    prisma.booking.aggregate({
-      _sum: { total: true },
+    // Receivables are what is still owed: booking value minus recorded payments.
+    prisma.booking.findMany({
       where: { status: { in: ["PENDING", "CONFIRMED", "IN_PROGRESS"] } },
+      select: { total: true, payments: { select: { jumlah: true } } },
     }),
-    prisma.booking.count({ where: { tanggal: { gte: startOfToday, lt: startOfTomorrow } } }),
+    prisma.booking.count({
+      where: {
+        tanggal: { gte: startOfToday, lt: startOfTomorrow },
+        status: { in: ["PENDING", "CONFIRMED", "IN_PROGRESS", "COMPLETED"] },
+      },
+    }),
+    prisma.booking.findMany({
+      where: {
+        tanggal: { gte: startOfToday, lt: startOfTomorrow },
+        status: { in: ["PENDING", "CONFIRMED", "IN_PROGRESS", "COMPLETED"] },
+      },
+      orderBy: [{ waktu: "asc" }, { kode: "asc" }],
+      take: 6,
+      select: {
+        id: true,
+        kode: true,
+        nama: true,
+        paketNama: true,
+        waktu: true,
+        ruang: true,
+        kategori: true,
+        status: true,
+      },
+    }),
+    prisma.booking.count({
+      where: {
+        status: { in: ["PENDING", "CONFIRMED", "IN_PROGRESS"] },
+        OR: [
+          { tanggal: { gt: startOfToday } },
+          { tanggal: startOfToday, waktu: { gte: timeNow } },
+        ],
+      },
+    }),
   ]);
 
   const revenueSum = revenue._sum.jumlah ?? 0;
   const prevRevenueSum = prevRevenue._sum.jumlah ?? 0;
   const conversion = totalBooking === 0 ? 0 : Math.round((completed / totalBooking) * 1000) / 10;
+  const outstanding = outstandingRows.reduce((sum, booking) => {
+    const paid = booking.payments.reduce((paidSum, payment) => paidSum + payment.jumlah, 0);
+    return sum + Math.max(0, booking.total - paid);
+  }, 0);
 
   return {
     totalBooking,
@@ -241,10 +433,12 @@ export async function getMetrics(now = new Date()) {
     newInquiry,
     newInquiryTrend: trend(newInquiry, prevInquiry),
     conversion,
-    outstanding: outstanding._sum.total ?? 0,
+    outstanding,
     todaySessions,
+    today,
+    upcomingCount,
     // 12-month series for the overview chart.
-    series: await monthlySeries(now),
+    series: await monthlyRevenue(now),
     upcoming: await prisma.booking.findMany({
       where: {
         status: { in: ["PENDING", "CONFIRMED", "IN_PROGRESS"] },
@@ -268,23 +462,24 @@ function trend(current: number, previous: number): number | null {
 
 const monthShort = new Intl.DateTimeFormat("id-ID", { month: "short", timeZone: "Asia/Jakarta" });
 
-async function monthlySeries(now: Date) {
+/** Monthly payments. There is no expense model, so the report deliberately
+ *  shows revenue only instead of inventing a cost figure. */
+export async function monthlyRevenue(now = new Date()) {
   const start = jakartaMonthStart(now, -11);
-  const [payments, bookings] = await Promise.all([
-    prisma.payment.findMany({ where: { tanggal: { gte: start } }, select: { tanggal: true, jumlah: true } }),
-    prisma.booking.findMany({ where: { createdAt: { gte: start } }, select: { createdAt: true, total: true } }),
-  ]);
+  const payments = await prisma.payment.findMany({
+    where: { tanggal: { gte: start } },
+    select: { tanggal: true, jumlah: true },
+  });
 
   return Array.from({ length: 12 }, (_, index) => {
     const from = jakartaMonthStart(now, index - 11);
     const to = jakartaMonthStart(now, index - 10);
-    const inMonth = (value: Date) => value >= from && value < to;
     return {
       label: monthShort.format(from),
-      pendapatan: payments.filter((row) => inMonth(row.tanggal)).reduce((sum, row) => sum + row.jumlah, 0),
-      pengeluaran: bookings
-        .filter((row) => inMonth(row.createdAt))
-        .reduce((sum, row) => sum + Math.round(row.total * 0.15), 0),
+      bulan: jakartaToday(from).slice(0, 7),
+      pendapatan: payments
+        .filter((row) => row.tanggal >= from && row.tanggal < to)
+        .reduce((sum, row) => sum + row.jumlah, 0),
     };
   });
 }

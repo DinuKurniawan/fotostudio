@@ -23,6 +23,7 @@ import {
   IconMail,
   IconMenu,
   IconMoon,
+  IconSearch,
   IconSettings,
   IconSun,
   IconUsers,
@@ -171,6 +172,13 @@ export function DashboardShell({
           </nav>
 
           <div className="ml-auto flex h-14 shrink-0 items-center gap-1 rounded-(--dash-radius-pill) bg-(--dash-surface-muted) px-1.5">
+            <Link
+              href="/dashboard/search"
+              aria-label="Cari booking, klien, invoice, atau pesan"
+              className="grid size-10 place-items-center rounded-full text-(--dash-text-secondary) hover:bg-(--dash-surface) hover:text-(--dash-ink)"
+            >
+              <IconSearch />
+            </Link>
             {allowed.includes("inbox") ? (
               <div className="relative" ref={bellRef}>
                 <button
@@ -215,6 +223,14 @@ export function DashboardShell({
                           ))}
                       </ul>
                     )}
+                    <Link
+                      role="menuitem"
+                      href="/dashboard/notifications"
+                      onClick={() => setBell(false)}
+                      className="mt-1 flex min-h-10 items-center justify-center rounded-[10px] border-t border-(--dash-border) px-3 py-2 text-[13px] font-medium text-(--dash-brand-700) hover:bg-(--dash-surface-muted)"
+                    >
+                      Lihat semua notifikasi
+                    </Link>
                   </div>
                 ) : null}
               </div>

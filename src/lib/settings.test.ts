@@ -24,6 +24,12 @@ test("payment settings reject deposits outside 1–100", () => {
   assert.equal(paymentSettingsSchema.safeParse({ ...payment, dpPercent: 35 }).success, true);
 });
 
+test("revenue target must be a non-negative integer", () => {
+  assert.equal(paymentSettingsSchema.safeParse({ ...payment, revenueTarget: -1 }).success, false);
+  assert.equal(paymentSettingsSchema.safeParse({ ...payment, revenueTarget: 1.5 }).success, false);
+  assert.equal(paymentSettingsSchema.safeParse({ ...payment, revenueTarget: 0 }).success, true);
+});
+
 test("booking settings reject a closing hour before opening", () => {
   assert.equal(bookingSettingsSchema.safeParse(DEFAULT_BOOKING_SETTINGS).success, true);
   assert.equal(

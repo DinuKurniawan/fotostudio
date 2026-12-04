@@ -3,13 +3,13 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { canAccess, getMetrics } from "@/lib/dashboard/queries";
 import { rp, compactRp, formatDate, greeting, BOOKING_STATUS, categoryMeta } from "@/lib/dashboard/format";
+import { getPaymentSettings } from "@/lib/settings-store";
 import { Badge, Card, EmptyState, PageHeader, ProgressBar, StatCard, TrendBadge } from "@/components/dashboard/ui";
 import { BarChart } from "@/components/dashboard/charts";
-import { IconCalendar, IconClock, IconMoney, IconPlus, IconTrend, IconUsers } from "@/components/dashboard/icons";
+import { RefreshButton } from "@/components/dashboard/refresh-button";
+import { IconCalendar, IconClock, IconDownload, IconMoney, IconPlus, IconTrend, IconUsers } from "@/components/dashboard/icons";
 
 export const instant = false;
-
-const TARGET = 55_000_000;
 
 export default function OverviewPage() {
   return (
@@ -23,7 +23,14 @@ export default function OverviewPage() {
 
 async function OverviewBody() {
   const user = await requireUser();
-  const metrics = await getMetrics();
+  const [metrics, settings] = await Promise.all([getMetrics(), getPaymentSettings()]);
+  const target = settings.revenueTarget;
+  const updatedAt = new Intl.DateTimeFormat("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date());
   /** OVW-01: only the Owner sees revenue figures. */
   const money = user.role === "OWNER";
   const canBookings = canAccess(user.role, "bookings");
@@ -39,27 +46,30 @@ async function OverviewBody() {
         title={`${greeting()}, ${user.name.split(" ")[0]}`}
         description={`Pantau ${money ? "jadwal, booking, dan pendapatan" : "jadwal dan booking"} hari ini. ${metrics.todaySessions} sesi terjadwal hari ini.`}
         actions={
-          canBookings || canPayments ? (
-            <>
-              {canBookings ? (
-                <Link
-                  href="/dashboard/bookings?baru=1"
-                  className="inline-flex h-10 items-center gap-2 rounded-(--dash-radius-pill) bg-(--dash-surface-muted) px-4 text-[14px] font-medium text-(--dash-ink) hover:bg-(--dash-surface-sunken)"
-                >
-                  <IconPlus size={16} />
-                  Buat Booking
-                </Link>
-              ) : null}
-              {canPayments ? (
-                <Link
-                  href="/dashboard/payments"
-                  className="inline-flex h-10 items-center gap-2 rounded-(--dash-radius-pill) bg-(--dash-ink) px-4 text-[14px] font-medium text-(--dash-surface) hover:opacity-90"
-                >
-                  Buat Invoice
-                </Link>
-              ) : null}
-            </>
-          ) : undefined
+          <>
+            <RefreshButton updatedAt={updatedAt} />
+            {canBookings || canPayments ? (
+              <>
+                {canBookings ? (
+                  <Link
+                    href="/dashboard/bookings/baru"
+                    className="inline-flex h-10 items-center gap-2 rounded-(--dash-radius-pill) bg-(--dash-surface-muted) px-4 text-[14px] font-medium text-(--dash-ink) hover:bg-(--dash-surface-sunken)"
+                  >
+                    <IconPlus size={16} />
+                    Buat Booking
+                  </Link>
+                ) : null}
+                {canPayments ? (
+                  <Link
+                    href="/dashboard/payments#buat-invoice"
+                    className="inline-flex h-10 items-center gap-2 rounded-(--dash-radius-pill) bg-(--dash-ink) px-4 text-[14px] font-medium text-(--dash-surface) hover:opacity-90"
+                  >
+                    Buat Invoice
+                  </Link>
+                ) : null}
+              </>
+            ) : null}
+          </>
         }
       />
 
@@ -78,7 +88,7 @@ async function OverviewBody() {
                 <span className="text-[12px] text-(--dash-text-secondary)">Bulan ini</span>
               </div>
               <div className="mt-5 grid grid-cols-2 gap-2">
-                <Link href="/dashboard/bookings?baru=1" className="inline-flex h-10 items-center justify-center rounded-(--dash-radius-pill) bg-(--dash-ink) text-[13px] font-medium text-(--dash-surface)">
+                <Link href="/dashboard/bookings/baru" className="inline-flex h-10 items-center justify-center rounded-(--dash-radius-pill) bg-(--dash-ink) text-[13px] font-medium text-(--dash-surface)">
                   Booking
                 </Link>
                 <Link href="/dashboard/payments" className="inline-flex h-10 items-center justify-center rounded-(--dash-radius-pill) bg-(--dash-surface) text-[13px] font-medium text-(--dash-ink) hover:bg-(--dash-surface-sunken)">
@@ -94,7 +104,7 @@ async function OverviewBody() {
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
                 {canBookings ? (
-                  <Link href="/dashboard/bookings?baru=1" className="inline-flex h-10 items-center justify-center rounded-(--dash-radius-pill) bg-(--dash-ink) px-4 text-[13px] font-medium text-(--dash-surface)">
+                  <Link href="/dashboard/bookings/baru" className="inline-flex h-10 items-center justify-center rounded-(--dash-radius-pill) bg-(--dash-ink) px-4 text-[13px] font-medium text-(--dash-surface)">
                     Booking
                   </Link>
                 ) : null}
@@ -110,7 +120,11 @@ async function OverviewBody() {
           {canCalendar ? (
           <Card
             title="Sesi mendatang"
-            subtitle={`${metrics.upcoming.length} jadwal terdekat`}
+            subtitle={
+              metrics.upcomingCount > metrics.upcoming.length
+                ? `${metrics.upcoming.length} dari ${metrics.upcomingCount} jadwal terdekat`
+                : `${metrics.upcomingCount} jadwal terdekat`
+            }
             action={
               canCalendar ? (
                 <Link href="/dashboard/calendar" className="text-[13px] font-medium text-(--dash-brand-700) hover:underline">
@@ -148,9 +162,9 @@ async function OverviewBody() {
           </Card>
           ) : null}
 
-          {money ? (
+          {money && target > 0 ? (
             <Card title="Target bulanan" subtitle="Pendapatan terkumpul dibanding target">
-              <ProgressBar value={metrics.revenue} max={TARGET} label="Target pendapatan bulanan" hint="dari target" />
+              <ProgressBar value={metrics.revenue} max={target} label="Target pendapatan bulanan" hint="dari target" />
             </Card>
           ) : null}
 
@@ -202,7 +216,19 @@ async function OverviewBody() {
         {/* Right: chart — Owner only (OVW-01) */}
         {money ? (
           <div className="xl:col-span-4">
-            <Card title="Pendapatan vs Pengeluaran" subtitle="12 bulan terakhir">
+            <Card
+              title="Pendapatan 12 bulan terakhir"
+              subtitle="Dari pembayaran yang tercatat"
+              action={
+                <a
+                  href="/api/dashboard/overview-export"
+                  className="inline-flex h-9 items-center gap-2 rounded-(--dash-radius-pill) bg-(--dash-surface-muted) px-3 text-[12px] font-medium text-(--dash-ink) hover:bg-(--dash-surface-sunken)"
+                >
+                  <IconDownload size={14} />
+                  Ekspor CSV
+                </a>
+              }
+            >
               <div className="rounded-[20px] bg-(--dash-surface-muted) p-4">
                 <BarChart data={metrics.series} />
               </div>
@@ -210,6 +236,51 @@ async function OverviewBody() {
           </div>
         ) : null}
       </div>
+
+      {canCalendar ? (
+        <Card
+          title="Jadwal hari ini"
+          subtitle={`${metrics.todaySessions} sesi aktif · waktu WIB`}
+          action={
+            <Link href="/dashboard/calendar" className="text-[13px] font-medium text-(--dash-brand-700) hover:underline">
+              Kalender →
+            </Link>
+          }
+        >
+          {metrics.today.length === 0 ? (
+            <p className="rounded-(--dash-radius-inner) bg-(--dash-surface-muted) px-4 py-5 text-center text-[13px] text-(--dash-text-secondary)">
+              Tidak ada sesi hari ini.
+            </p>
+          ) : (
+            <>
+              <ul className="divide-y divide-(--dash-border)">
+                {metrics.today.map((booking) => {
+                  const status = BOOKING_STATUS[booking.status];
+                  return (
+                    <li key={booking.id}>
+                      <Link
+                        href={`/dashboard/bookings/${booking.kode}`}
+                        className="flex flex-wrap items-center gap-3 py-3 hover:bg-(--dash-surface-muted)"
+                      >
+                        <span className="tabular w-14 shrink-0 text-[14px] font-semibold text-(--dash-ink)">{booking.waktu}</span>
+                        <span className="min-w-0 flex-1 truncate text-[14px] text-(--dash-ink)">{booking.nama}</span>
+                        <span className="min-w-0 flex-1 truncate text-[13px] text-(--dash-text-secondary)">{booking.paketNama}</span>
+                        <span className="text-[13px] text-(--dash-text-secondary)">{booking.ruang}</span>
+                        <Badge tone={status.tone}>{status.label}</Badge>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+              {metrics.todaySessions > metrics.today.length ? (
+                <p className="mt-3 text-[12px] text-(--dash-text-tertiary)">
+                  Menampilkan {metrics.today.length} dari {metrics.todaySessions} sesi. Buka kalender untuk jadwal lengkap.
+                </p>
+              ) : null}
+            </>
+          )}
+        </Card>
+      ) : null}
 
       {canBookings ? (
       <Card
@@ -223,7 +294,7 @@ async function OverviewBody() {
             title="Belum ada booking"
             description="Booking dari situs akan muncul di sini begitu klien mengirim formulir."
             action={
-              <Link href="/dashboard/bookings?baru=1" className="inline-flex h-10 items-center rounded-(--dash-radius-pill) bg-(--dash-ink) px-4 text-[14px] font-medium text-(--dash-surface)">
+              <Link href="/dashboard/bookings/baru" className="inline-flex h-10 items-center rounded-(--dash-radius-pill) bg-(--dash-ink) px-4 text-[14px] font-medium text-(--dash-surface)">
                 Buat booking manual
               </Link>
             }

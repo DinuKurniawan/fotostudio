@@ -1,16 +1,17 @@
 import { compactRp } from "@/lib/dashboard/format";
 import { IconChart } from "./icons";
 
-type Point = { label: string; pendapatan: number; pengeluaran: number };
+type Point = { label: string; pendapatan: number };
 
-/** Stacked bar chart — DESIGN-DASHBOARD.md §4.7. Inline SVG, no chart library:
- *  the data is a dozen rows and the shapes are rectangles. */
+/** Monthly revenue bars — DESIGN-DASHBOARD.md §4.7. Inline SVG-free: the data is
+ *  a dozen rectangles. Values are also available as a table, since a hover
+ *  title is useless on touch and invisible to screen readers. */
 export function BarChart({ data, height = 220 }: { data: Point[]; height?: number }) {
-  const max = Math.max(1, ...data.map((point) => point.pendapatan + point.pengeluaran));
+  const max = Math.max(1, ...data.map((point) => point.pendapatan));
   const ceiling = Math.ceil(max / 1_000_000) * 1_000_000 || 1_000_000;
   const ticks = [ceiling, ceiling * 0.75, ceiling * 0.5, ceiling * 0.25, 0];
   const chartHeight = height - 28;
-  const empty = data.every((point) => point.pendapatan + point.pengeluaran === 0);
+  const empty = data.every((point) => point.pendapatan === 0);
 
   if (empty) {
     return (
@@ -24,66 +25,78 @@ export function BarChart({ data, height = 220 }: { data: Point[]; height?: numbe
   }
 
   return (
-    <div role="img" aria-label={`Grafik pendapatan dan pengeluaran ${data.length} bulan terakhir`}>
-      <div className="flex min-w-0 gap-3">
-        <div className="flex flex-col justify-between whitespace-nowrap pb-7 text-right text-[12px] text-(--dash-text-tertiary)">
-          {ticks.map((tick) => (
-            <span key={tick} className="tabular">
-              {tick === 0 ? "0" : compactRp(tick).replace("Rp ", "")}
-            </span>
-          ))}
-        </div>
-        <div className="relative min-w-0 flex-1">
-          <div aria-hidden="true" className="absolute inset-x-0 top-0 bottom-7 flex flex-col justify-between">
+    <div className="flex flex-col">
+      <div role="img" aria-label={`Grafik pendapatan ${data.length} bulan terakhir`}>
+        <div className="flex min-w-0 gap-3">
+          <div className="flex flex-col justify-between whitespace-nowrap pb-7 text-right text-[12px] text-(--dash-text-tertiary)">
             {ticks.map((tick) => (
-              <span key={tick} className="border-t border-dashed border-(--dash-border)" />
-            ))}
-          </div>
-          <div className="relative flex min-w-0 items-end gap-2" style={{ height: chartHeight }}>
-            {data.map((point) => {
-              const total = point.pendapatan + point.pengeluaran;
-              const totalPct = (total / ceiling) * 100;
-              const revenuePct = total === 0 ? 0 : (point.pendapatan / total) * totalPct;
-              const costPct = total === 0 ? 0 : (point.pengeluaran / total) * totalPct;
-              return (
-                <div
-                  key={point.label}
-                  className="group relative flex h-full min-w-0 flex-1 flex-col justify-end"
-                  title={`${point.label}: pendapatan ${compactRp(point.pendapatan)}, pengeluaran ${compactRp(point.pengeluaran)}`}
-                >
-                  <div
-                    className="w-full rounded-t-[6px]"
-                    style={{ height: `${revenuePct}%`, background: "var(--dash-hatch-brand)" }}
-                    aria-hidden="true"
-                  />
-                  <div
-                    className="w-full rounded-t-[6px] bg-(--dash-ink)"
-                    style={{ height: `${costPct}%` }}
-                    aria-hidden="true"
-                  />
-                </div>
-              );
-            })}
-          </div>
-          <div className="mt-2 flex min-w-0 gap-2 text-center text-[12px] text-(--dash-text-tertiary)">
-            {data.map((point, index) => (
-              <span key={point.label} className="min-w-0 flex-1 truncate">
-                {index % 2 === 0 ? point.label : ""}
+              <span key={tick} className="tabular">
+                {tick === 0 ? "0" : compactRp(tick).replace("Rp ", "")}
               </span>
             ))}
           </div>
+          <div className="relative min-w-0 flex-1">
+            <div aria-hidden="true" className="absolute inset-x-0 top-0 bottom-7 flex flex-col justify-between">
+              {ticks.map((tick) => (
+                <span key={tick} className="border-t border-dashed border-(--dash-border)" />
+              ))}
+            </div>
+            <div className="relative flex min-w-0 items-end gap-2" style={{ height: chartHeight }}>
+              {data.map((point) => {
+                const pct = (point.pendapatan / ceiling) * 100;
+                return (
+                  <div
+                    key={point.label}
+                    className="group relative flex h-full min-w-0 flex-1 flex-col justify-end"
+                    title={`${point.label}: ${compactRp(point.pendapatan)}`}
+                  >
+                    <div
+                      className="w-full rounded-t-[6px]"
+                      style={{ height: `${pct}%`, background: "var(--dash-hatch-brand)" }}
+                      aria-hidden="true"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-2 flex min-w-0 gap-2 text-center text-[12px] text-(--dash-text-tertiary)">
+              {data.map((point, index) => (
+                <span key={point.label} className="min-w-0 flex-1 truncate">
+                  {index % 2 === 0 ? point.label : ""}
+                </span>
+              ))}
+            </div>
+          </div>
         </div>
+        <p className="mt-2 text-right text-[12px] text-(--dash-text-secondary)">
+          Pendapatan per bulan
+        </p>
       </div>
-      <div className="mt-4 flex items-center justify-end gap-4 text-[12px] text-(--dash-text-secondary)">
-        <span className="inline-flex items-center gap-1.5">
-          <i aria-hidden="true" className="size-2 rounded-[2px]" style={{ background: "var(--dash-hatch-brand)" }} />
-          Pendapatan
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <i aria-hidden="true" className="size-2 rounded-[2px] bg-(--dash-ink)" />
-          Pengeluaran
-        </span>
-      </div>
+
+      <details className="mt-3 border-t border-(--dash-border) pt-3">
+        <summary className="cursor-pointer text-[12px] font-medium text-(--dash-brand-700) marker:text-(--dash-text-tertiary)">
+          Lihat nilai per bulan
+        </summary>
+        <div className="mt-2 max-h-60 overflow-auto">
+          <table className="w-full text-left text-[12px]">
+            <caption className="sr-only">Pendapatan per bulan</caption>
+            <thead>
+              <tr className="text-(--dash-text-tertiary)">
+                <th scope="col" className="py-1 font-medium">Bulan</th>
+                <th scope="col" className="py-1 text-right font-medium">Pendapatan</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-(--dash-border)">
+              {data.map((point) => (
+                <tr key={point.label}>
+                  <th scope="row" className="py-1.5 font-normal text-(--dash-text-secondary)">{point.label}</th>
+                  <td className="tabular py-1.5 text-right text-(--dash-ink)">{compactRp(point.pendapatan)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </div>
   );
 }

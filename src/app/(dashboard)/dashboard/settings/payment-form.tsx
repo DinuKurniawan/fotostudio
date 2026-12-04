@@ -40,6 +40,22 @@ export function PaymentForm({ initial }: { initial: PaymentSettings }) {
             className={inputClass}
           />
         </Field>
+        <Field
+          label="Target pendapatan bulanan (Rp)"
+          hint="Dipakai di overview dan laporan. Isi 0 untuk menyembunyikan progres target."
+        >
+          <input
+            type="number"
+            name="revenueTarget"
+            required
+            min={0}
+            max={10_000_000_000}
+            step={1}
+            defaultValue={initial.revenueTarget}
+            inputMode="numeric"
+            className={inputClass}
+          />
+        </Field>
       </div>
 
       <fieldset className="grid gap-4 rounded-(--dash-radius-inner) border border-(--dash-border) p-4 sm:grid-cols-3">

@@ -9,7 +9,7 @@
     "start": "next start",
     "postinstall": "prisma generate",
     "lint": "eslint",
-    "test": "tsx --test src/lib/booking.test.ts src/lib/auth/jwt.test.ts src/lib/auth/totp.test.ts src/lib/auth/redirect.test.ts src/lib/auth/lockout.test.ts src/lib/turnstile.test.ts src/lib/studio.test.ts src/lib/public-storage.test.ts src/lib/content.test.ts src/lib/showreel.test.ts src/lib/settings.test.ts src/lib/banks.test.ts src/lib/packages.test.ts src/lib/payment-copy.test.ts src/lib/validation.test.ts",
+    "test": "tsx --test src/lib/booking.test.ts src/lib/auth/jwt.test.ts src/lib/auth/totp.test.ts src/lib/auth/redirect.test.ts src/lib/auth/lockout.test.ts src/lib/turnstile.test.ts src/lib/studio.test.ts src/lib/public-storage.test.ts src/lib/content.test.ts src/lib/showreel.test.ts src/lib/settings.test.ts src/lib/banks.test.ts src/lib/packages.test.ts src/lib/payment-copy.test.ts src/lib/validation.test.ts src/lib/dashboard/receivables.test.ts",
     "test:db": "tsx --env-file=.env --test src/lib/booking-store.test.ts",
     "db:seed": "npx tsx prisma/seed.ts"
   },

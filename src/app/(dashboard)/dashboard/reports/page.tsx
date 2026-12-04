@@ -1,5 +1,6 @@
 import { requireScope, listCategories } from "@/lib/dashboard/queries";
 import { prisma } from "@/lib/prisma";
+import { getPaymentSettings } from "@/lib/settings-store";
 import { categoryMeta, jakartaMonthStart, rp } from "@/lib/dashboard/format";
 import { Card, PageHeader, StatCard, ProgressBar } from "@/components/dashboard/ui";
 import { DonutChart } from "@/components/dashboard/charts";
@@ -10,10 +11,11 @@ export const instant = false;
 export default async function ReportsPage() {
   await requireScope("reports");
 
-  const [bookings, payments, categories] = await Promise.all([
+  const [bookings, payments, categories, settings] = await Promise.all([
     prisma.booking.findMany({ select: { kategori: true, total: true, status: true, createdAt: true } }),
     prisma.payment.findMany({ select: { jumlah: true, tanggal: true } }),
     listCategories(),
+    getPaymentSettings(),
   ]);
 
   const revenue = payments.reduce((sum, payment) => sum + payment.jumlah, 0);
@@ -80,9 +82,11 @@ export default async function ReportsPage() {
         </Card>
       </div>
 
-      <Card title="Target pendapatan" subtitle="Bulan berjalan">
-        <ProgressBar value={monthRevenue} max={55_000_000} label="Target pendapatan" hint="terkumpul" />
-      </Card>
+      {settings.revenueTarget > 0 ? (
+        <Card title="Target pendapatan" subtitle="Bulan berjalan">
+          <ProgressBar value={monthRevenue} max={settings.revenueTarget} label="Target pendapatan" hint="terkumpul" />
+        </Card>
+      ) : null}
     </div>
   );
 }

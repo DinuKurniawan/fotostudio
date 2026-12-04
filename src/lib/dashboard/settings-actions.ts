@@ -75,9 +75,11 @@ export async function savePaymentSettingsAction(formData: FormData) {
   const user = await requireOwner();
   const dpPercent = Number(formData.get("dpPercent"));
   const dueDays = Number(formData.get("dueDays"));
+  const revenueTarget = Number(formData.get("revenueTarget"));
   const data = assertParsed<PaymentSettings>(paymentSettingsSchema, {
     dpPercent: Number.isFinite(dpPercent) ? dpPercent : Number.NaN,
     dueDays: Number.isFinite(dueDays) ? dueDays : Number.NaN,
+    revenueTarget: Number.isFinite(revenueTarget) ? revenueTarget : Number.NaN,
     bankName: formData.get("bankName"),
     accountNumber: formData.get("accountNumber"),
     accountHolder: formData.get("accountHolder"),

@@ -19,6 +19,13 @@ export const settingsKeys = {
 export const paymentSettingsSchema = z.object({
   dpPercent: z.number().int("DP harus bilangan bulat").min(1, "DP minimal 1%").max(100, "DP maksimal 100%"),
   dueDays: z.number().int("Jatuh tempo harus bilangan bulat").min(1, "Minimal 1 hari").max(90, "Maksimal 90 hari"),
+  /** Monthly revenue target shown on the overview and reports. */
+  revenueTarget: z
+    .number()
+    .int("Target harus bilangan bulat")
+    .min(0, "Target tidak boleh negatif")
+    .max(10_000_000_000, "Target terlalu besar")
+    .default(55_000_000),
   bankName: z.string().trim().max(60).default(""),
   accountNumber: z.string().trim().max(40).default(""),
   accountHolder: z.string().trim().max(80).default(""),
@@ -30,6 +37,7 @@ export type PaymentSettings = z.infer<typeof paymentSettingsSchema>;
 export const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
   dpPercent: 30,
   dueDays: 7,
+  revenueTarget: 55_000_000,
   bankName: "",
   accountNumber: "",
   accountHolder: "",
