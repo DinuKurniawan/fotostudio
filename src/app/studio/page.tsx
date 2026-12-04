@@ -6,39 +6,121 @@ import { SiteHeader } from "@/components/public/site-header";
 import { SiteFooter } from "@/components/public/site-footer";
 import { CtaBand } from "@/components/public/cta-band";
 import { EmptyState } from "@/components/public/empty-state";
+import { OpenBadge } from "@/components/public/contact-info";
+import { MapEmbed } from "@/components/public/map-embed";
 import { ArrowRight, MapPin } from "@/components/public/icons";
-import { getPublicStudio } from "@/lib/public/queries";
+import { ROOMS } from "@/lib/booking";
+import { getPublicCategoryCovers, getPublicPhotos, getPublicStudio } from "@/lib/public/queries";
 import { getPublicSiteProfile } from "@/lib/content-store";
+import { getPublicBookingPolicy } from "@/lib/settings-store";
 import { sortStudioItems } from "@/lib/studio";
 import { siteConfig } from "@/lib/site-config";
 
 export const metadata: Metadata = {
   title: "Studio & Lokasi — Lenscraft Photography",
-  description: `Alamat, jam operasional, dan kontak studio Lenscraft Photography di ${siteConfig.address.locality}.`,
+  description: `Alamat, jam kunjungan, ruang sesi, dan akses ke studio Lenscraft Photography di ${siteConfig.address.locality}.`,
   alternates: { canonical: "/studio" },
   openGraph: {
     title: "Studio & Lokasi — Lenscraft Photography",
-    description: `Alamat, jam operasional, dan kontak studio di ${siteConfig.address.locality}.`,
+    description: `Alamat, jam kunjungan, ruang sesi, dan akses ke studio di ${siteConfig.address.locality}.`,
     url: "/studio",
     images: [siteConfig.ogImage],
   },
 };
 
 const DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+/** Monday-first order used for the session-day summary. */
+const SESSION_DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://lenscraft.example";
+/** Shipped studio photo used only until Manage → Studio has a documented room. */
+const STUDIO_HERO = {
+  src: "/images/portofolio/studio/booth-bunga.webp",
+  alt: "Booth bunga di studio Lenscraft Photography",
+};
 
 export default async function StudioPage() {
-  const [studio, profile] = await Promise.all([getPublicStudio(), getPublicSiteProfile()]);
+  const [studio, profile, policy, covers, photos] = await Promise.all([
+    getPublicStudio(),
+    getPublicSiteProfile(),
+    getPublicBookingPolicy(),
+    getPublicCategoryCovers(),
+    getPublicPhotos(),
+  ]);
   const rooms = sortStudioItems(studio.ruang);
   const sets = sortStudioItems(studio.tema);
   const props = sortStudioItems(studio.properti);
   const equipment = sortStudioItems(studio.peralatan);
   const hasDocumentation = rooms.length + sets.length + props.length + equipment.length > 0;
 
+  const documentedPhoto = rooms.find((room) => room.foto) ?? sets.find((set) => set.foto);
+  const studioPhoto = photos.find((photo) => photo.kategori === "studio");
+  const cover = documentedPhoto
+    ? { src: documentedPhoto.foto, alt: documentedPhoto.nama }
+    : covers.studio
+      ? { src: covers.studio.src, alt: covers.studio.alt }
+      : studioPhoto
+        ? { src: studioPhoto.src, alt: studioPhoto.alt }
+        : STUDIO_HERO;
+
+  const sessionDays = SESSION_DAY_ORDER.filter(
+    (day) => !policy.closedWeekdays.includes(day),
+  ).map((day) => DAYS[day]);
+  const sessionHours = `${String(policy.openHour).padStart(2, "0")}:00–${String(policy.closeHour).padStart(2, "0")}:00`;
+  const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "LocalBusiness",
+        "@id": `${profile.url}/#localbusiness`,
+        name: profile.name,
+        image: [`${profile.url}${siteConfig.ogImage.url}`],
+        url: `${profile.url}/studio`,
+        telephone: profile.phone,
+        email: profile.email,
+        priceRange: profile.priceRange,
+        address: {
+          "@type": "PostalAddress",
+          streetAddress: profile.address.street,
+          addressLocality: profile.address.locality,
+          postalCode: profile.address.postalCode,
+          addressCountry: profile.address.country,
+        },
+        geo: {
+          "@type": "GeoCoordinates",
+          latitude: profile.geo.latitude,
+          longitude: profile.geo.longitude,
+        },
+        openingHoursSpecification: profile.hours.map((entry) => ({
+          "@type": "OpeningHoursSpecification",
+          dayOfWeek: dayNames[entry.day],
+          opens: entry.open,
+          closes: entry.close,
+        })),
+        sameAs: profile.socials.map((social) => social.href),
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Beranda", item: `${SITE}/` },
+          { "@type": "ListItem", position: 2, name: "Studio", item: `${SITE}/studio` },
+        ],
+      },
+    ],
+  };
+
   return (
     <>
       <SiteHeader active="/studio" />
       <main>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+        />
         <PageHero
+          image={cover.src}
+          imageAlt={cover.alt}
           eyebrow="Studio"
           title="Ruang yang siap dipakai"
           description="Alamat, jam buka, kontak, dan dokumentasi ruang studio. Datang untuk melihat langsung sebelum memutuskan."
@@ -113,9 +195,12 @@ export default async function StudioPage() {
             </div>
 
             <div className="border border-(--pub-sand-200) bg-white p-8">
-              <h2 className="font-display text-2xl text-(--pub-text-on-light)">Jam operasional</h2>
-              <table className="mt-5 w-full text-left text-sm">
-                <caption className="sr-only">Jam buka studio</caption>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display text-2xl text-(--pub-text-on-light)">Jam kunjungan</h2>
+                <OpenBadge hours={profile.hours} />
+              </div>
+              <table className="mt-4 w-full text-left text-sm">
+                <caption className="sr-only">Jam kunjungan studio per hari</caption>
                 <tbody>
                   {profile.hours.map((entry) => (
                     <tr key={entry.day} className="border-b border-(--pub-sand-200) last:border-0">
@@ -130,8 +215,67 @@ export default async function StudioPage() {
                 </tbody>
               </table>
               <p className="mt-5 text-xs leading-[1.6] text-(--pub-text-on-light-muted)">
-                Sesi di luar jam buka bisa diatur lewat admin selama slot tersedia.
+                Kunjungan di luar jam ini bisa diatur lewat admin selama slot tersedia.
               </p>
+
+              <div className="mt-6 border-t border-(--pub-sand-200) pt-5">
+                <p className="text-[11px] uppercase tracking-[0.1em] text-(--pub-text-on-light-muted)">
+                  Jam sesi foto
+                </p>
+                {sessionDays.length > 0 ? (
+                  <>
+                    <p className="mt-1 text-sm text-(--pub-text-on-light)">
+                      {sessionDays.join(", ")} · {sessionHours} WIB
+                    </p>
+                    <p className="mt-2 text-xs leading-[1.6] text-(--pub-text-on-light-muted)">
+                      Maksimal {policy.maxPeople} orang per sesi.{" "}
+                      <Link
+                        href="/syarat-ketentuan"
+                        className="underline underline-offset-4 hover:text-(--pub-copper-700)"
+                      >
+                        Aturan sesi
+                      </Link>
+                      .
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-1 text-sm text-(--pub-text-on-light)">
+                    Belum ada hari sesi yang dibuka. Hubungi admin untuk penjadwalan khusus.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="mx-auto mt-10 w-full max-w-[1200px] px-6 md:px-10">
+            <dl className="grid gap-8 border-t border-(--pub-sand-200) pt-8 text-sm sm:grid-cols-3">
+              <div>
+                <dt className="text-[11px] uppercase tracking-[0.1em] text-(--pub-text-on-light-muted)">
+                  Patokan
+                </dt>
+                <dd className="mt-2 leading-[1.65] text-(--pub-text-on-light)">
+                  {profile.access.landmark}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] uppercase tracking-[0.1em] text-(--pub-text-on-light-muted)">
+                  Parkir
+                </dt>
+                <dd className="mt-2 leading-[1.65] text-(--pub-text-on-light)">
+                  {profile.access.parking}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] uppercase tracking-[0.1em] text-(--pub-text-on-light-muted)">
+                  Transportasi umum
+                </dt>
+                <dd className="mt-2 leading-[1.65] text-(--pub-text-on-light)">
+                  {profile.access.transit}
+                </dd>
+              </div>
+            </dl>
+            <div className="mt-10">
+              <MapEmbed query={profile.maps.query} />
             </div>
           </div>
         </section>
@@ -148,6 +292,32 @@ export default async function StudioPage() {
               {hasDocumentation
                 ? "Ruang, tema set, properti, dan peralatan yang bisa dipakai selama sesi di studio."
                 : "Foto ruang, daftar peralatan, dan tema latar akan ditampilkan setelah aset asli studio tersedia."}
+            </p>
+
+            <div className="mt-8 grid gap-3 sm:grid-cols-3">
+              {ROOMS.map((room) => (
+                <Link
+                  key={room.id}
+                  href={`/booking?ruang=${room.id}`}
+                  className="group flex min-h-14 items-center justify-between gap-4 border border-(--pub-sand-200) bg-white px-5 py-4 transition-colors hover:border-(--pub-ink-900)"
+                >
+                  <span className="text-sm font-medium text-(--pub-text-on-light)">{room.nama}</span>
+                  <span className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.12em] text-(--pub-copper-700)">
+                    Pilih
+                    <ArrowRight className="size-3.5" />
+                  </span>
+                </Link>
+              ))}
+            </div>
+            <p className="mt-3 text-xs leading-[1.6] text-(--pub-text-on-light-muted)">
+              Tiga ruang ini yang bisa dipilih saat memesan. Bandingkan{" "}
+              <Link
+                href="/layanan"
+                className="underline underline-offset-4 hover:text-(--pub-copper-700)"
+              >
+                paket &amp; harga
+              </Link>{" "}
+              sebelum menentukan ruang.
             </p>
 
             {hasDocumentation ? (

@@ -20,7 +20,7 @@ type Props = {
 
 /** Opening badge is computed in the browser so a static page can't show a
  *  stale "Buka sekarang" from build time. */
-function OpenBadge({ hours }: { hours: readonly OpeningHour[] }) {
+export function OpenBadge({ hours }: { hours: readonly OpeningHour[] }) {
   const [status, setStatus] = useState<{ open: boolean; text: string } | null>(null);
 
   useEffect(() => {

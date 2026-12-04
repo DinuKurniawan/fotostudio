@@ -71,6 +71,26 @@ export function getBookingSettings(): Promise<BookingSettings> {
   return readSetting(settingsKeys.booking, bookingSettingsSchema, DEFAULT_BOOKING_SETTINGS);
 }
 
+/** Bookable session window shown on public pages; cached for static renders. */
+export async function getPublicBookingPolicy(): Promise<
+  Pick<BookingSettings, "openHour" | "closeHour" | "closedWeekdays" | "maxPeople">
+> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(PUBLIC_TAG);
+  const booking = await readSetting(
+    settingsKeys.booking,
+    bookingSettingsSchema,
+    DEFAULT_BOOKING_SETTINGS,
+  );
+  return {
+    openHour: booking.openHour,
+    closeHour: booking.closeHour,
+    closedWeekdays: booking.closedWeekdays,
+    maxPeople: booking.maxPeople,
+  };
+}
+
 export function saveBookingSettings(value: BookingSettings): Promise<void> {
   return writeSetting(settingsKeys.booking, value);
 }

@@ -108,9 +108,11 @@ export async function saveBookingSettingsAction(formData: FormData) {
   });
   await saveBookingSettings(data);
   await writeLog(user, "Perbarui preferensi booking", "SiteSetting", "settings.booking");
+  updateTag("public-content");
   revalidatePath("/dashboard/settings");
   revalidatePath("/booking");
   revalidatePath("/dashboard/bookings");
+  revalidatePath("/studio");
 }
 
 export async function saveNotificationPreferencesAction(formData: FormData) {
