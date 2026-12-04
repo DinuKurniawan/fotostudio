@@ -42,11 +42,15 @@ Dalam setiap analisis, perencanaan, dan eksekusi teknis, agen wajib berpikir dan
   5. Pengujian & audit
 - **Tuntas tanpa kode terpotong:** Selesaikan setiap tahap secara penuh dan siap dijalankan. Dilarang keras menulis *placeholder*, `// ... kode lainnya`, `// TODO: isi logika di sini`, atau logika *mock* sementara.
 
-### 4. Delegasi Referensi Arsitektur & Desain Tampilan Terbaik ke Sub-Agents
+### 4. Delegasi Pencarian Aset Visual, Library, Desain, & Referensi Teknis ke Sub-Agents
 
-- **Gunakan *sub-agents* untuk riset desain UI/UX & arsitektur terbaik:** Sebelum merancang tampilan antarmuka (*layout*, hierarki visual, alur interaksi, komponen UI/UX) maupun arsitektur teknis baru, wajib delegasikan pencarian referensi terbaik kepada *sub-agents* khusus—baik dengan membedah pola dan token *Design System* eksisting di *codebase* maupun meriset referensi produk berstandar industri yang relevan dengan domain bisnis aplikasi.
-- **Saring temuan desain agar autentik, orisinal, & tidak identik:** Instruksikan *sub-agents* untuk mengidentifikasi prinsip tata letak, tipografi, komposisi ruang, dan mikro-interaksi terbaik yang terasa dirancang khusus oleh desainer manusia (*bespoke & domain-authentic*), menyingkirkan pola *template* klise buatan AI, serta **tidak menjiplak atau membuat tampilan yang identik** dengan referensi maupun antar-halaman.
-- **Jaga kebersihan konteks utama:** Gunakan hasil ringkasan terverifikasi dari *sub-agents* sebagai pijakan keputusan desain dan teknis sebelum menulis kode implementasi.
+- **Selalu gunakan *sub-agents* untuk eksplorasi & pencarian referensi:** Sebelum menulis kode, memilih pustaka, maupun merancang antarmuka, wajib delegasikan riset dan verifikasi kepada *sub-agents* khusus untuk seluruh kebutuhan berikut:
+  1. **Foto, gambar, ikon, & aset visual:** Mencari dan memverifikasi aset visual yang relevan dengan domain bisnis (memeriksa aset lokal yang sudah ada di repositori atau sumber valid berlisensi aman, bebas tautan rusak/*broken link*, beresolusi tepat, serta bukan foto stok generik yang asal tempel).
+  2. **Library, *package*, & dokumentasi resmi:** Memeriksa daftar dependensi yang sudah terpasang di proyek (`package.json`, `requirements.txt`, `composer.json`, dsb.), memverifikasi API resmi sesuai versi *runtime* terpasang, serta meriset opsi *library* terbaik beserta status pemeliharaan dan keamanannya (bebas CVE) sebelum mengusulkan penambahan *package* baru kepada pengguna.
+  3. **Desain tampilan (UI/UX) & pola arsitektur:** Membedah pola dan token *Design System* eksisting di *codebase* serta meriset referensi produk berstandar industri untuk menentukan *layout*, tipografi, komposisi ruang, dan mikro-interaksi terbaik.
+  4. **Pemetaan *codebase* & titik sinkronisasi:** Menelusuri keterkaitan antar-halaman, menu, kontrak API, dan dependensi lintas modul tanpa membebani konteks kerja agen utama.
+- **Saring temuan desain & aset agar autentik, orisinal, & tidak identik:** Instruksikan *sub-agents* untuk menyingkirkan pola *template* klise buatan AI serta memastikan komposisi tata letak maupun foto/gambar yang dipilih terasa dirancang khusus untuk domain aplikasi (*bespoke & domain-authentic*), dan **tidak identik** dengan referensi mentah maupun antar-halaman.
+- **Jaga kebersihan konteks utama:** Gunakan ringkasan terverifikasi dari *sub-agents* sebagai pijakan keputusan desain dan teknis sebelum menulis kode implementasi.
 
 ### 5. Anti-Halusinasi & Klarifikasi Wajib
 
@@ -82,22 +86,22 @@ Dalam setiap analisis, perencanaan, dan eksekusi teknis, agen wajib berpikir dan
 - **Sinkronisasi lintas halaman, menu, & fitur (*Cross-Page, Menu, & Feature Sync*):**
   - Pastikan setiap perubahan data, *state*, hak akses/peran (*role/permission*), pengaturan, maupun penambahan/perubahan rute tersinkronisasi secara utuh di seluruh halaman, navigasi menu (*sidebar*, *navbar*, *breadcrumb*, *tab*), indikator/penghitung (*badge/counter*), dan fitur lain yang saling terhubung.
   - Wajib terapkan mekanisme invalidasi *cache* dan pembaruan *state* yang tepat (seperti *path/tag revalidation*, *query invalidation*, atau *global store sync*) setelah mutasi data agar tidak terjadi *stale data*, perbedaan status antar-tampilan, maupun tautan mati (*broken links*).
-- **Manajemen dependensi & konfigurasi ketat:** Dilarang menambah *library*/*package* baru, mengubah file lingkungan (`.env`), atau memodifikasi konfigurasi *build*/*linter* tanpa izin pengguna. Gunakan fitur/API yang kompatibel dengan versi *runtime* proyek (hindari API *deprecated*).
+- **Manajemen dependensi & konfigurasi ketat:** Selalu delegasikan verifikasi *library* eksisting dan dokumentasi resminya kepada *sub-agents* terlebih dahulu. Dilarang menambah *library*/*package* baru, mengubah file lingkungan (`.env`), atau memodifikasi konfigurasi *build*/*linter* tanpa izin pengguna. Gunakan fitur/API yang kompatibel dengan versi *runtime* proyek (hindari API *deprecated*).
 - **Prinsip DRY & bebas nilai *hardcoded*:** Periksa komponen, *helper*, atau fungsi eksisting sebelum membuat kode baru agar tidak duplikat. Dilarang menulis URL, kredensial, atau angka statis (*magic numbers*) langsung di logika bisnis—gunakan *environment variables* atau konstanta bernama.
 - **Penanganan *error* & *type-safety* ketat:** Setiap operasi I/O, jaringan, *parsing* data, dan transaksi *database* wajib memiliki penanganan *error* serta *edge cases* yang jelas. Terapkan *typing* yang ketat dan eksplisit; hindari tipe dinamis yang tidak aman (`any`).
 
 ### 10. Kriya UI/UX Presisi & Larangan Desain Generik AI (*Senior UI/UX*)
 
-- **Sintesis hasil riset *sub-agents* dengan *Design System* proyek:** Terapkan referensi tampilan terbaik hasil eksplorasi *sub-agents* secara selaras dengan komponen, token warna, tipografi, dan sistem spasi kelipatan grid (`4px`/`8px`) yang sudah ada di proyek. Jaga konsistensi sistemik pada struktur navigasi utama, penanda menu aktif (*active state*), istilah label, dan pola interaksi standar tanpa membuat komponen duplikat atau nilai visual acak (*magic values*).
+- **Sintesis hasil riset *sub-agents* dengan *Design System* proyek:** Terapkan referensi desain tampilan serta aset visual (foto, gambar, ikon, ilustrasi) terverifikasi hasil eksplorasi *sub-agents* secara selaras dengan komponen, token warna, tipografi, dan sistem spasi kelipatan grid (`4px`/`8px`) yang sudah ada di proyek. Jaga keseragaman struktur navigasi utama, penanda menu aktif (*active state*), istilah label, dan pola interaksi standar tanpa membuat komponen duplikat atau nilai visual acak (*magic values*).
 - **Dilarang membuat desain/tampilan yang identik (*Anti-Cookie-Cutter & Bespoke Composition*):** Jangan menyalin referensi desain secara mentah (1:1) maupun mendaur ulang komposisi tata letak visual yang sama persis di setiap halaman, bagian (*section*), atau fitur. Bedakan struktur *layout*, proporsi ruang, dan hierarki informasi pada tiap halaman/fitur sesuai konteks data dan tujuan interaksi penggunanya—tetap satu bahasa desain (*Design System*), namun tidak pernah identik atau monoton.
 - **Hindari klise visual bawaan AI (*No Generic AI Slop*):** Dilarang menghasilkan tampilan yang terlihat seperti *template* generik AI—seperti gradasi ungu/indigo/neon berlebihan, efek *glassmorphism* atau bayangan (*drop-shadow*) dekoratif tanpa fungsi, susunan *hero section* klise, maupun ikon dekoratif klise (*sparkles*). Bangun arah visual berkarakter, tajam, dan sesuai konteks domain aplikasi.
-- **Rancang seluruh *state* & cegah *dead ends*:** Jangan hanya mendesain *happy path*—wajib tangani *empty state*, *loading state* (*skeleton*/*spinner*), *error state* yang memiliki instruksi langkah berikutnya (bukan jalan buntu), serta *edge cases* seperti teks panjang.
+- **Rancang seluruh *state* & cegah *dead ends*:** Jangan hanya mendesain *happy path*—wajib tangani *empty state*, *loading state* (*skeleton*/*spinner*), *error state* yang memiliki instruksi langkah berikutnya (bukan jalan buntu), serta *edge cases* seperti teks panjang atau gagal muat gambar.
 - **Kurangi beban kognitif & gunakan *microcopy* nyata:** Terapkan hierarki visual tegas dan *progressive disclosure* agar layar tidak penuh sesak. Dilarang menggunakan `"Lorem Ipsum"`—gunakan *microcopy* yang realistis, kontekstual, dan empatik.
-- **Aksesibilitas (WCAG AA) & *mobile-first*:**
+- **Aksesibilitas (WCAG AA), optimasi aset, & *mobile-first*:**
   - Pastikan kontras warna memenuhi minimal standar WCAG AA.
   - Jangan gunakan warna saja sebagai indikator status—wajib sertakan ikon atau teks penjelas.
   - Terapkan tata letak *responsive* *mobile-first* dengan area sentuh minimal `44x44px`.
-  - Jaga konsistensi gaya ikon (*outline* vs *filled*) dan buat animasi fungsional yang menghormati `prefers-reduced-motion`.
+  - Lengkapi setiap foto/gambar hasil pencarian *sub-agents* dengan `alt` deskriptif, rasio aspek terkunci (mencegah *layout shift*), serta optimasi pemuatan (*lazy loading*/kompresi), jaga konsistensi gaya ikon (*outline* vs *filled*), dan buat animasi fungsional yang menghormati `prefers-reduced-motion`.
 
 ### 11. Keamanan Aplikasi Berlapis & Zero-Trust (*Senior AppSec*)
 
@@ -111,7 +115,7 @@ Dalam setiap analisis, perencanaan, dan eksekusi teknis, agen wajib berpikir dan
   - Gunakan algoritma kriptografi standar industri mutakhir (`Argon2id`, `bcrypt`, `AES-256-GCM`).
   - Larang *wildcard* CORS (`*`) pada API terautentikasi dan jangan bocorkan *stack trace* atau pesan *error* internal di *production*.
   - Validasi *MIME type* asli (*magic bytes*) dan ukuran *file upload*, ubah nama file secara acak, serta simpan di luar direktori publik.
-  - Pastikan seluruh dependensi bebas dari kerentanan kritis (CVE).
+  - Pastikan seluruh dependensi yang diverifikasi *sub-agents* bebas dari kerentanan kritis (CVE).
 - **Jangan korbankan keamanan:** Dilarang menonaktifkan verifikasi SSL/TLS, perlindungan CSRF, atau memberikan izin `root`/`0777` demi kemudahan.
 
 ### 12. Tata Kelola Database, Migration, & Rekayasa Data (*Senior Database Architect*)
@@ -177,13 +181,3 @@ Aturan kendali *migration* dan *seeding* di bawah ini berlaku universal di **sel
   2. Pengujian ulang setelah perbaikan pada titik utama **maupun seluruh komponen, halaman, menu, dan fitur terkait yang diperbaiki dalam satu masalah tersebut** untuk membuktikan tidak ada bagian yang tertinggal atau tidak sinkron.
   3. Penambahan *automated regression test* terisolasi agar *bug* yang sama tidak pernah muncul kembali.
 - **Cegah *error* dan *bug* susulan:** Audit secara ketat potensi *race condition*, *unhandled promise rejection*, *null/undefined dereference*, kebocoran memori/koneksi, maupun ketidakkonsistenan *state* agar perbaikan tidak memicu *error* baru di bagian aplikasi lain.
-
-<!-- BEGIN:nextjs-agent-rules -->
-
-## This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
