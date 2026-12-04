@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { PageHero } from "@/components/public/page-hero";
 import { SiteHeader } from "@/components/public/site-header";
 import { SiteFooter } from "@/components/public/site-footer";
 import { CtaBand } from "@/components/public/cta-band";
@@ -34,8 +33,8 @@ const SESSION_DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://lenscraft.example";
 /** Shipped studio photo used only until Manage → Studio has a documented room. */
 const STUDIO_HERO = {
-  src: "/images/portofolio/studio/booth-bunga.webp",
-  alt: "Booth bunga di studio Lenscraft Photography",
+  src: "/images/portofolio/studio/mirror-selfie.webp",
+  alt: "Fotografer memotret di ruang studio Lenscraft Photography",
 };
 
 export default async function StudioPage() {
@@ -118,15 +117,54 @@ export default async function StudioPage() {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
         />
-        <PageHero
-          image={cover.src}
-          imageAlt={cover.alt}
-          eyebrow="Studio"
-          title="Ruang yang siap dipakai"
-          description="Alamat, jam buka, kontak, dan dokumentasi ruang studio. Datang untuk melihat langsung sebelum memutuskan."
-          meta={`${profile.address.street} \u00b7 ${profile.address.locality}`}
-          crumbs={[{ label: "Beranda", href: "/" }, { label: "Studio" }]}
-        />
+        <section className="on-dark relative bg-(--pub-ink-950) text-white">
+          <div className="mx-auto grid w-full max-w-[1200px] items-center gap-10 px-6 pb-12 pt-28 md:grid-cols-[1.05fr_0.95fr] md:gap-14 md:px-10 md:pb-16 md:pt-36">
+            <div>
+              <nav aria-label="Breadcrumb">
+                <ol className="flex flex-wrap items-center gap-2 text-xs text-white/70">
+                  <li>
+                    <Link href="/" className="transition-colors hover:text-white">
+                      Beranda
+                    </Link>
+                  </li>
+                  <li aria-hidden="true">/</li>
+                  <li aria-current="page" className="text-white">
+                    Studio
+                  </li>
+                </ol>
+              </nav>
+
+              <p className="mt-5 text-[11px] font-medium uppercase tracking-[0.22em] text-(--pub-copper-300)">
+                Studio
+              </p>
+              <h1 className="mt-3 font-display text-[clamp(40px,5vw,56px)] leading-[1.1]">
+                Ruang yang siap dipakai
+              </h1>
+              <p className="mt-4 max-w-[46ch] text-[15px] leading-[1.65] text-(--pub-text-on-dark-muted)">
+                Alamat, jam buka, kontak, dan dokumentasi ruang studio. Datang untuk melihat
+                langsung sebelum memutuskan.
+              </p>
+              <p className="mt-4 text-[11px] uppercase tracking-[0.22em] text-white/55">
+                {profile.address.street} &middot; {profile.address.locality}
+              </p>
+            </div>
+
+            <div className="relative aspect-[4/3] w-full overflow-hidden bg-(--pub-ink-900)">
+              <Image
+                src={cover.src}
+                alt={cover.alt}
+                fill
+                preload
+                sizes="(min-width: 768px) 45vw, 100vw"
+                className="object-cover"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 ring-1 ring-inset ring-white/10"
+              />
+            </div>
+          </div>
+        </section>
 
         <section aria-labelledby="lokasi-title" className="bg-(--pub-sand-50) py-14 md:py-20">
           <div className="mx-auto grid w-full max-w-[1200px] gap-10 px-6 md:grid-cols-2 md:px-10">

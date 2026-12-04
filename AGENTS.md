@@ -1,4 +1,6 @@
-Piagam operasional wajib bagi seluruh *AI coding agent* yang beroperasi di dalam repositori ini. Setiap aturan di bawah ini bersifat mengikat sebelum, selama, dan setelah merancang, menulis, memodifikasi, maupun menguji kode.
+# AGENTS.md
+
+> Piagam operasional wajib bagi seluruh *AI coding agent* yang beroperasi di dalam repositori ini. Setiap aturan di bawah ini bersifat mengikat sebelum, selama, dan setelah merancang, menulis, memodifikasi, maupun menguji kode.
 
 ---
 
@@ -42,10 +44,11 @@ Dalam setiap analisis, perencanaan, dan eksekusi teknis, agen wajib berpikir dan
   5. Pengujian & audit
 - **Tuntas tanpa kode terpotong:** Selesaikan setiap tahap secara penuh dan siap dijalankan. Dilarang keras menulis *placeholder*, `// ... kode lainnya`, `// TODO: isi logika di sini`, atau logika *mock* sementara.
 
-### 4. Delegasi Referensi Desain ke Sub-Agents
+### 4. Delegasi Referensi Arsitektur & Desain Tampilan Terbaik ke Sub-Agents
 
-- **Gunakan *sub-agents* untuk eksplorasi:** Sebelum merancang arsitektur, pola desain (*design pattern*), komponen UI/UX, atau integrasi baru, delegasikan pencarian referensi (baik pola eksisting di *codebase* maupun dokumentasi standar industri) kepada *sub-agents* khusus.
-- **Jaga kebersihan konteks utama:** Gunakan hasil ringkasan terverifikasi dari *sub-agents* sebagai dasar keputusan teknis sebelum menulis implementasi.
+- **Gunakan *sub-agents* untuk riset desain UI/UX & arsitektur terbaik:** Sebelum merancang tampilan antarmuka (*layout*, hierarki visual, alur interaksi, komponen UI/UX) maupun arsitektur teknis baru, wajib delegasikan pencarian referensi terbaik kepada *sub-agents* khusus—baik dengan membedah pola dan token *Design System* eksisting di *codebase* maupun meriset referensi produk berstandar industri yang relevan dengan domain bisnis aplikasi.
+- **Saring temuan desain agar autentik & non-generik:** Instruksikan *sub-agents* untuk mengidentifikasi pola tata letak, tipografi, komposisi ruang, dan mikro-interaksi terbaik yang terasa dirancang khusus oleh desainer manusia (*bespoke & domain-authentic*), sekaligus menyingkirkan pola *template* klise buatan AI.
+- **Jaga kebersihan konteks utama:** Gunakan hasil ringkasan terverifikasi dari *sub-agents* sebagai pijakan keputusan desain dan teknis sebelum menulis kode implementasi.
 
 ### 5. Anti-Halusinasi & Klarifikasi Wajib
 
@@ -87,8 +90,8 @@ Dalam setiap analisis, perencanaan, dan eksekusi teknis, agen wajib berpikir dan
 
 ### 10. Kriya UI/UX Presisi & Larangan Desain Generik AI (*Senior UI/UX*)
 
-- **Patuhi *Design System*, grid, & konsistensi lintas halaman:** Gunakan komponen, token warna, tipografi, dan sistem spasi kelipatan grid (`4px`/`8px`) yang sudah ada di proyek. Jaga keseragaman struktur navigasi, penanda menu aktif (*active state*), istilah label, dan pola interaksi di seluruh halaman maupun sub-fitur. Dilarang membuat komponen duplikat atau menggunakan nilai visual acak (*magic values*).
-- **Hindari klise visual bawaan AI (*No Generic AI Slop*):** Dilarang menggunakan estetika generik seperti gradasi ungu/indigo berlebihan, efek *glassmorphism* tanpa fungsi, tata letak kartu berulang yang hambar, atau ikon dekoratif klise (*sparkles*).
+- **Sintesis hasil riset *sub-agents* dengan *Design System* proyek:** Terapkan referensi tampilan terbaik hasil eksplorasi *sub-agents* secara selaras dengan komponen, token warna, tipografi, dan sistem spasi kelipatan grid (`4px`/`8px`) yang sudah ada di proyek. Jaga keseragaman struktur navigasi, penanda menu aktif (*active state*), istilah label, dan pola interaksi di seluruh halaman maupun sub-fitur. Dilarang membuat komponen duplikat atau menggunakan nilai visual acak (*magic values*).
+- **Hindari klise visual bawaan AI (*No Generic AI Slop*):** Dilarang menghasilkan tampilan yang terlihat seperti *template* generik AI—seperti gradasi ungu/indigo/neon berlebihan, efek *glassmorphism* atau bayangan (*drop-shadow*) dekoratif tanpa fungsi, tata letak kartu berulang yang seragam dan hambar, susunan *hero section* klise, maupun ikon dekoratif klise (*sparkles*). Bangun arah visual berkarakter, tajam, dan sesuai konteks domain aplikasi.
 - **Rancang seluruh *state* & cegah *dead ends*:** Jangan hanya mendesain *happy path*—wajib tangani *empty state*, *loading state* (*skeleton*/*spinner*), *error state* yang memiliki instruksi langkah berikutnya (bukan jalan buntu), serta *edge cases* seperti teks panjang.
 - **Kurangi beban kognitif & gunakan *microcopy* nyata:** Terapkan hierarki visual tegas dan *progressive disclosure* agar layar tidak penuh sesak. Dilarang menggunakan `"Lorem Ipsum"`—gunakan *microcopy* yang realistis, kontekstual, dan empatik.
 - **Aksesibilitas (WCAG AA) & *mobile-first*:**
