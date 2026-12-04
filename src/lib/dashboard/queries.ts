@@ -210,10 +210,10 @@ export async function listBookingsForExport(filters: BookingFilters, now = new D
   return rows.map((row) => toListItem(row, now));
 }
 
-/** Every booking the calendar has to render; cancelled ones never hold a slot. */
-export async function listCalendarBookings() {
+/** One month of sessions; cancelled/rejected never hold a slot. */
+export async function listCalendarBookings(start: Date, end: Date) {
   return prisma.booking.findMany({
-    where: { status: { notIn: ["CANCELLED", "REJECTED"] } },
+    where: { status: { notIn: ["CANCELLED", "REJECTED"] }, tanggal: { gte: start, lt: end } },
     orderBy: [{ tanggal: "asc" }, { waktu: "asc" }],
     take: 2_000,
     select: {
@@ -224,6 +224,8 @@ export async function listCalendarBookings() {
       kategori: true,
       ruang: true,
       status: true,
+      paketId: true,
+      paketNama: true,
     },
   });
 }
@@ -529,8 +531,11 @@ export async function listUsers() {
   });
 }
 
-export async function listBlockedDates() {
-  return prisma.blockedDate.findMany({ orderBy: { tanggal: "asc" } });
+export async function listBlockedDates(start: Date, end: Date) {
+  return prisma.blockedDate.findMany({
+    where: { tanggal: { gte: start, lt: end } },
+    orderBy: { tanggal: "asc" },
+  });
 }
 
 export type DashboardMetrics = Awaited<ReturnType<typeof getMetrics>>;

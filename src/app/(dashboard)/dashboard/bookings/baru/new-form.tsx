@@ -15,10 +15,14 @@ export function NewBookingForm({
   clients,
   packages,
   dpPercent,
+  defaultTanggal = "",
+  defaultRuang = "studio-a",
 }: {
   clients: Client[];
   packages: { id: string; nama: string; kategori: string; harga: number }[];
   dpPercent: number;
+  defaultTanggal?: string;
+  defaultRuang?: string;
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -88,11 +92,11 @@ export function NewBookingForm({
               </select>
             </label>
             <Field label="Kategori" name="kategori" defaultValue="studio" />
-            <Field label="Tanggal" name="tanggal" type="date" required />
+            <Field label="Tanggal" name="tanggal" type="date" required defaultValue={defaultTanggal} />
             <Field label="Jam" name="waktu" type="time" defaultValue="10:00" />
             <label className="flex flex-col gap-1.5">
               <span className="text-[13px] font-medium text-(--dash-text-secondary)">Ruang</span>
-              <select name="ruang" className="h-11 rounded-(--dash-radius-inner) bg-(--dash-surface-muted) px-3 text-[14px] text-(--dash-ink) outline-none focus:ring-2 focus:ring-(--dash-ink)">
+              <select name="ruang" defaultValue={defaultRuang} className="h-11 rounded-(--dash-radius-inner) bg-(--dash-surface-muted) px-3 text-[14px] text-(--dash-ink) outline-none focus:ring-2 focus:ring-(--dash-ink)">
                 <option value="studio-a">Studio A</option>
                 <option value="studio-b">Studio B</option>
                 <option value="self-photo">Self-Photo Room</option>

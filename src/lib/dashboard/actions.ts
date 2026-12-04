@@ -519,6 +519,8 @@ export async function blockDate(formData: FormData) {
   const tanggal = String(formData.get("tanggal") ?? "");
   const alasan = String(formData.get("alasan") ?? "").trim();
   if (!tanggal || !alasan) throw new Error("Tanggal dan alasan wajib diisi");
+  if (alasan.length > 120) throw new Error("Alasan maksimal 120 karakter");
+  if (tanggal < jakartaToday()) throw new Error("Tidak bisa memblokir tanggal yang sudah lewat");
   const date = dateOnly(tanggal);
 
   // Queue behind every booking already writing to this date (bookings take the

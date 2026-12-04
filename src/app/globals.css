@@ -249,3 +249,58 @@ dialog::backdrop {
     scroll-behavior: auto !important;
   }
 }
+
+/* Calendar print: the month grid (or agenda) alone, no dashboard chrome. */
+@media print {
+  body:has([data-print="calendar"]) {
+    page: calendar;
+    background: #fff;
+    /* Force the light palette so dark-theme text stays readable on paper. */
+    --dash-bg: #fff;
+    --dash-surface: #fff;
+    --dash-surface-muted: #f4f4f0;
+    --dash-surface-sunken: #eaeae6;
+    --dash-border: #cdcdc7;
+    --dash-border-strong: #8a8a83;
+    --dash-ink: #16160f;
+    --dash-text-secondary: #4a4a44;
+    --dash-text-tertiary: #6d6d66;
+  }
+
+  body:has([data-print="calendar"]) :is(header, nav, [aria-modal="true"]) {
+    display: none !important;
+  }
+
+  /* Neutralise the shell's padding, radius and scroll clipping around main. */
+  body:has([data-print="calendar"]) div:has(#dash-main) {
+    min-height: 0 !important;
+    max-width: none !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    overflow: visible !important;
+  }
+
+  body:has([data-print="calendar"]) #dash-main {
+    padding-bottom: 0 !important;
+  }
+
+  body:has([data-print="calendar"]) tr,
+  body:has([data-print="calendar"]) td,
+  body:has([data-print="calendar"]) th {
+    break-inside: avoid;
+  }
+
+  body:has([data-print="calendar"]) [data-print="calendar"] {
+    padding: 10mm;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+@page calendar {
+  size: A4 landscape;
+  /* No page margin: the browser has no room left to print its URL/title header
+     and footer. The 10mm breathing room moves to the calendar wrapper above. */
+  margin: 0;
+}

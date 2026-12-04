@@ -58,6 +58,11 @@ export async function getPackage(id: string): Promise<Package | null> {
   return row ? toPackage(row) : null;
 }
 
+/** Duration lookup for calendar slots, including packages hidden from the public site. */
+export async function listPackageDurations() {
+  return prisma.package.findMany({ select: { id: true, nama: true, durasiMenit: true } });
+}
+
 export async function listAddOns(): Promise<AddOn[]> {
   return prisma.addOn.findMany({
     orderBy: [{ urutan: "asc" }, { nama: "asc" }],
