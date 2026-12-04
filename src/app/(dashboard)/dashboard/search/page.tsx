@@ -94,7 +94,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const groups: { title: string; href: string; items: Result[] }[] = [
     {
       title: "Booking",
-      href: "/dashboard/bookings",
+      href: `/dashboard/bookings?q=${encodeURIComponent(q)}`,
       items: bookings.map((booking) => ({
         id: booking.kode,
         title: `${booking.kode} · ${booking.nama}`,
@@ -104,7 +104,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     },
     {
       title: "Klien",
-      href: "/dashboard/clients",
+      href: `/dashboard/clients?q=${encodeURIComponent(q)}`,
       items: clients.map((client) => ({
         id: client.id,
         title: client.nama,

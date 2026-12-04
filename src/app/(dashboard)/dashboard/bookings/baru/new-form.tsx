@@ -17,16 +17,19 @@ export function NewBookingForm({
   dpPercent,
   defaultTanggal = "",
   defaultRuang = "studio-a",
+  defaultKlien = "",
 }: {
   clients: Client[];
   packages: { id: string; nama: string; kategori: string; harga: number }[];
   dpPercent: number;
   defaultTanggal?: string;
   defaultRuang?: string;
+  defaultKlien?: string;
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const { show } = useToast();
+  const preselected = clients.find((client) => client.id === defaultKlien);
 
   const [state, action, pending] = useActionState<CreateResult, FormData>(async (_prev, formData) => {
     try {
@@ -48,9 +51,9 @@ export function NewBookingForm({
       <div className="flex flex-col gap-5 xl:col-span-8">
         <Card title="Data klien">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Nama" name="nama" required />
-            <Field label="Email" name="email" type="email" required />
-            <Field label="WhatsApp" name="whatsapp" required placeholder="08xx" />
+            <Field label="Nama" name="nama" defaultValue={preselected?.nama ?? ""} required />
+            <Field label="Email" name="email" type="email" defaultValue={preselected?.email ?? ""} required />
+            <Field label="WhatsApp" name="whatsapp" defaultValue={preselected?.whatsapp ?? ""} required placeholder="08xx" />
             <label className="flex flex-col gap-1.5 sm:col-span-2">
               <span className="text-[13px] font-medium text-(--dash-text-secondary)">Klien tersimpan</span>
               <select
@@ -61,7 +64,7 @@ export function NewBookingForm({
                   (formRef.current.elements.namedItem("email") as HTMLInputElement).value = picked.email;
                   (formRef.current.elements.namedItem("whatsapp") as HTMLInputElement).value = picked.whatsapp;
                 }}
-                defaultValue=""
+                defaultValue={preselected?.id ?? ""}
                 className="h-11 rounded-(--dash-radius-inner) bg-(--dash-surface-muted) px-3 text-[14px] text-(--dash-ink) outline-none focus:ring-2 focus:ring-(--dash-ink)"
               >
                 <option value="">— pilih untuk mengisi otomatis —</option>

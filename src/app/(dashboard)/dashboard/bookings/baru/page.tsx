@@ -34,6 +34,8 @@ export default async function NewBookingPage({ searchParams }: { searchParams: S
     orderBy: { nama: "asc" },
     select: { id: true, nama: true, email: true, whatsapp: true },
   });
+  const requestedClient = pick(params, "klien");
+  const defaultKlien = clients.some((client) => client.id === requestedClient) ? requestedClient : "";
 
   const packages = (await listPackages()).map((pkg) => ({
     id: pkg.id,
@@ -69,6 +71,7 @@ export default async function NewBookingPage({ searchParams }: { searchParams: S
         dpPercent={payment.dpPercent}
         defaultTanggal={defaultTanggal}
         defaultRuang={defaultRuang}
+        defaultKlien={defaultKlien}
       />
     </div>
   );

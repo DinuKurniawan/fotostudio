@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { contactSchema } from "./validation";
+import { contactSchema, waSchema } from "./validation";
 
 const base = {
   nama: "Sari",
@@ -55,4 +55,15 @@ test("keeps the original email-format message", () => {
   const result = contactSchema.safeParse({ ...base, email: "not-an-email" });
   assert.equal(result.success, false);
   if (!result.success) assert.equal(result.error.issues[0]?.message, "Format email tidak valid.");
+});
+
+test("normalises common WhatsApp spellings before storing them", () => {
+  assert.equal(waSchema.parse("0812-3456-7890"), "6281234567890");
+  assert.equal(waSchema.parse("+62 812 3456 7890"), "6281234567890");
+  assert.equal(waSchema.parse("6281234567890"), "6281234567890");
+});
+
+test("rejects a WhatsApp number that is not an Indonesian mobile", () => {
+  assert.equal(waSchema.safeParse("021-555-1234").success, false);
+  assert.equal(waSchema.safeParse("0812").success, false);
 });

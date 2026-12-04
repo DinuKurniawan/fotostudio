@@ -36,7 +36,7 @@ const PRIMARY: NavItem[] = [
   { href: "/dashboard", label: "Overview", icon: <IconGrid /> },
   { href: "/dashboard/bookings", label: "Bookings", icon: <IconList /> },
   { href: "/dashboard/calendar", label: "Calendar", icon: <IconCalendar /> },
-  { href: "/dashboard/clients", label: "Clients", icon: <IconUsers /> },
+  { href: "/dashboard/clients", label: "Klien", icon: <IconUsers /> },
   { href: "/dashboard/inbox", label: "Inbox", icon: <IconMail /> },
   { href: "/dashboard/manage", label: "Manage", icon: <IconLayers /> },
   { href: "/dashboard/payments", label: "Pembayaran", icon: <IconFile /> },

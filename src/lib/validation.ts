@@ -1,12 +1,18 @@
 import { z } from "zod";
 
-/** Indonesian WhatsApp: 08xx, 628xx, or +628xx. Normalised to 62... server-side. */
+/** Indonesian WhatsApp: 08xx, 628xx, or +628xx, with optional spaces/dashes.
+ *  Normalised to 62... before validation so the stored value and regex agree. */
 export const waSchema = z
   .string()
   .trim()
   .min(9, "Nomor WhatsApp terlalu pendek.")
-  .max(18, "Nomor WhatsApp terlalu panjang.")
-  .regex(/^(\+?62|0)8[1-9][0-9]{6,11}$/, "Gunakan format 08xx atau +62 8xx.");
+  .max(24, "Nomor WhatsApp terlalu panjang.")
+  .transform((value) => normaliseWa(value))
+  .pipe(
+    z
+      .string()
+      .regex(/^628[1-9][0-9]{6,11}$/, "Gunakan format 08xx, 628xx, atau +62 8xx."),
+  );
 
 export function normaliseWa(value: string): string {
   const digits = value.replace(/[^0-9]/g, "");

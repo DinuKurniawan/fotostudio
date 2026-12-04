@@ -218,7 +218,9 @@ export async function createBooking(
 
         const client = await tx.client.upsert({
           where: { email },
-          update: { nama: data.nama, whatsapp: data.whatsapp },
+          // Keep the saved client as the source of truth; this booking keeps its
+          // own snapshot of the contact details it was made with.
+          update: {},
           create: { nama: data.nama, email, whatsapp: data.whatsapp },
         });
 

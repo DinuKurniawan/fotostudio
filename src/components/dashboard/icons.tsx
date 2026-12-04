@@ -256,6 +256,21 @@ export const IconTrash = (p: IconProps) => (
   </Base>
 );
 
+export const IconEdit = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+  </Base>
+);
+
+export const IconMerge = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M7 4v6a4 4 0 0 0 4 4h6" />
+    <path d="M7 20v-6" />
+    <path d="m14 11 3 3-3 3" />
+  </Base>
+);
+
 export const IconRefresh = (p: IconProps) => (
   <Base {...p}>
     <path d="M20 11a8 8 0 1 0-2.3 5.7" />

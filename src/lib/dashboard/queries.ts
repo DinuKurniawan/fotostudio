@@ -7,6 +7,8 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { BookingStatus, PaymentStatus, UserRole } from "@/generated/prisma/enums";
 import { getNotificationPreferences } from "@/lib/settings-store";
 import { BOOKING_PAGE_SIZE, type BookingFilters } from "./booking-filters";
+import { CLIENT_PAGE_SIZE, type ClientFilters } from "./client-filters";
+import { waKey } from "./client-merge";
 import { jakartaMonthStart, jakartaToday, formatDate, rp } from "./format";
 
 /** Dashboard reads are request-scoped: the whole admin runs on live DB rows.
@@ -242,19 +244,88 @@ export async function getBooking(kode: string) {
   });
 }
 
-export async function listClients() {
-  return prisma.client.findMany({
+/** One page of clients (newest activity first) plus the match total. */
+export async function listClients(filters: ClientFilters = { q: "", page: 1 }) {
+  const where: Prisma.ClientWhereInput = filters.q
+    ? {
+        OR: [
+          { nama: { contains: filters.q, mode: "insensitive" } },
+          { email: { contains: filters.q, mode: "insensitive" } },
+          { whatsapp: { contains: filters.q } },
+        ],
+      }
+    : {};
+
+  const total = await prisma.client.count({ where });
+  const pages = Math.max(1, Math.ceil(total / CLIENT_PAGE_SIZE));
+  const page = Math.min(filters.page, pages);
+
+  const clients = await prisma.client.findMany({
+    where,
     orderBy: { updatedAt: "desc" },
-    include: { _count: { select: { bookings: true } } },
-    take: 200,
+    include: {
+      _count: { select: { bookings: true } },
+      // One page only: enough to derive total paid and the latest booking
+      // without a per-card follow-up query.
+      bookings: { select: { tanggal: true, payments: { select: { jumlah: true } } } },
+    },
+    skip: (page - 1) * CLIENT_PAGE_SIZE,
+    take: CLIENT_PAGE_SIZE,
   });
+
+  return { clients, total, page, pages };
 }
 
-export async function getClient(id: string) {
-  return prisma.client.findUnique({
+/** Recent history for the page; money totals come from aggregate queries so
+ *  they stay correct when a client has more bookings than the preview shows. */
+export async function getClient(id: string, status?: BookingStatus) {
+  const client = await prisma.client.findUnique({
     where: { id },
-    include: { bookings: { orderBy: { tanggal: "desc" } } },
+    include: {
+      bookings: {
+        where: status ? { status } : undefined,
+        orderBy: { tanggal: "desc" },
+        take: 50,
+      },
+      _count: { select: { bookings: true } },
+    },
   });
+  if (!client) return null;
+
+  const [payments, byStatus] = await Promise.all([
+    prisma.payment.aggregate({ where: { booking: { clientId: id } }, _sum: { jumlah: true } }),
+    prisma.booking.groupBy({
+      by: ["status"],
+      where: { clientId: id },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const counts = Object.fromEntries(byStatus.map((row) => [row.status, row._count._all]));
+
+  return {
+    ...client,
+    stats: { paid: payments._sum.jumlah ?? 0, completed: counts.COMPLETED ?? 0, counts },
+  };
+}
+
+/** Possible duplicates of one client: same WhatsApp digits or same name.
+ *  No unique key exists in the schema, so this is a suggestion list only.
+ *  ponytail: capped at the 500 most recently active clients; move to a
+ *  normalised whatsapp column if the studio outgrows that. */
+export async function findClientDuplicates(client: { id: string; nama: string; whatsapp: string }) {
+  const others = await prisma.client.findMany({
+    where: { id: { not: client.id } },
+    select: { id: true, nama: true, email: true, whatsapp: true },
+    orderBy: { updatedAt: "desc" },
+    take: 500,
+  });
+  const key = waKey(client.whatsapp);
+  const nama = client.nama.trim().toLowerCase();
+  return others.filter(
+    (other) =>
+      (key.length >= 6 && waKey(other.whatsapp) === key) || other.nama.trim().toLowerCase() === nama,
+  );
 }
 
 export async function listMessages() {

@@ -2,10 +2,13 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath, updateTag } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { CATEGORY_SLUGS, CATEGORY_SLUG_RE } from "@/lib/categories";
 import { requireUser } from "@/lib/auth/session";
+import { normaliseWa, waSchema } from "@/lib/validation";
+import { mergeTags, partitionDeletable } from "./client-merge";
 import {
   DateBlockedError,
   SLOT_TX_OPTIONS,
@@ -168,7 +171,7 @@ export async function createManualBooking(formData: FormData) {
 
   const nama = String(formData.get("nama") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const whatsapp = String(formData.get("whatsapp") ?? "").trim();
+  const whatsappRaw = String(formData.get("whatsapp") ?? "").trim();
   const paketNama = String(formData.get("paketNama") ?? "").trim();
   const kategori = String(formData.get("kategori") ?? "studio");
   const tanggalRaw = String(formData.get("tanggal") ?? "");
@@ -178,6 +181,10 @@ export async function createManualBooking(formData: FormData) {
   const jumlahOrang = Number(formData.get("jumlahOrang") ?? 2);
 
   if (!nama || !email || !paketNama || !tanggalRaw) throw new Error("Lengkapi nama, email, paket, dan tanggal");
+  if (!z.email().safeParse(email).success) throw new Error("Format email tidak valid.");
+  const wa = waSchema.safeParse(whatsappRaw);
+  if (!wa.success) throw new Error(wa.error.issues[0]?.message ?? "Nomor WhatsApp tidak valid.");
+  const whatsapp = normaliseWa(wa.data);
   if (!Number.isFinite(total) || total < 0) throw new Error("Total tidak valid");
   const tanggal = dateOnly(tanggalRaw);
 
@@ -204,7 +211,9 @@ export async function createManualBooking(formData: FormData) {
 
         const client = await tx.client.upsert({
           where: { email },
-          update: { nama, whatsapp },
+          // A new booking never rewrites the client's master contact details;
+          // a typo in the booking form must not corrupt the saved client.
+          update: {},
           create: { nama, email, whatsapp },
         });
 
@@ -249,6 +258,200 @@ export async function createManualBooking(formData: FormData) {
   revalidatePath("/dashboard/bookings");
   revalidatePath("/dashboard");
   return booking.kode;
+}
+
+/** Validates the contact fields shared by client create and edit. */
+function parseClientInput(formData: FormData) {
+  const nama = String(formData.get("nama") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const whatsappRaw = String(formData.get("whatsapp") ?? "").trim();
+  const alamat = String(formData.get("alamat") ?? "").trim();
+  const catatan = String(formData.get("catatan") ?? "").trim();
+  const tags = [
+    ...new Set(
+      String(formData.get("tags") ?? "")
+        .split(",")
+        .map((tag) => tag.trim().slice(0, 24))
+        .filter(Boolean),
+    ),
+  ].slice(0, 12);
+
+  if (nama.length < 2) throw new Error("Nama minimal 2 karakter.");
+  if (!z.email().safeParse(email).success) throw new Error("Format email tidak valid.");
+  const wa = waSchema.safeParse(whatsappRaw);
+  if (!wa.success) throw new Error(wa.error.issues[0]?.message ?? "Nomor WhatsApp tidak valid.");
+  if (alamat.length > 200) throw new Error("Alamat maksimal 200 karakter.");
+  if (catatan.length > 1_000) throw new Error("Catatan maksimal 1.000 karakter.");
+
+  return {
+    nama,
+    email,
+    whatsapp: normaliseWa(wa.data),
+    alamat: alamat || null,
+    catatan: catatan || null,
+    tags,
+  };
+}
+
+export async function createClient(formData: FormData) {
+  const user = await requireUser();
+  if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+
+  const data = parseClientInput(formData);
+  let client: { id: string };
+  try {
+    client = await prisma.client.create({ data, select: { id: true } });
+  } catch (error) {
+    if ((error as { code?: string }).code === "P2002") throw new Error("Email sudah dipakai klien lain.");
+    throw error;
+  }
+
+  revalidatePath("/dashboard/clients");
+  return client.id;
+}
+
+/** Master client edit. Bookings keep their own snapshot, so this only changes
+ *  the saved contact record. */
+export async function updateClient(formData: FormData) {
+  const user = await requireUser();
+  if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) throw new Error("Klien tidak ditemukan.");
+  const data = parseClientInput(formData);
+
+  try {
+    await prisma.client.update({ where: { id }, data });
+  } catch (error) {
+    if ((error as { code?: string }).code === "P2002") throw new Error("Email sudah dipakai klien lain.");
+    if ((error as { code?: string }).code === "P2025") throw new Error("Klien tidak ditemukan.");
+    throw error;
+  }
+
+  revalidatePath("/dashboard/clients");
+  revalidatePath(`/dashboard/clients/${id}`);
+  return id;
+}
+
+/** Deletes the contact record only. Bookings survive through their snapshot;
+ *  clients with an active booking must wait until those are cancelled. */
+export async function deleteClient(formData: FormData) {
+  const user = await requireUser();
+  if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) throw new Error("Klien tidak ditemukan.");
+
+  const active = await prisma.booking.count({
+    where: { clientId: id, status: { in: ["PENDING", "CONFIRMED", "IN_PROGRESS"] } },
+  });
+  if (active > 0) {
+    throw new Error(`Masih ada ${active} booking aktif. Batalkan atau selesaikan dulu sebelum menghapus klien.`);
+  }
+
+  try {
+    await prisma.client.delete({ where: { id } });
+  } catch (error) {
+    if ((error as { code?: string }).code === "P2025") throw new Error("Klien tidak ditemukan.");
+    throw error;
+  }
+
+  revalidatePath("/dashboard/clients");
+  revalidatePath("/dashboard");
+  await log("Hapus klien", "Client", id);
+  redirect("/dashboard/clients");
+}
+
+/** Moves the secondary client's bookings to the primary, unions tags, fills
+ *  empty notes, then removes the duplicate. */
+export async function mergeClients(formData: FormData) {
+  const user = await requireUser();
+  if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+
+  const primaryId = String(formData.get("primaryId") ?? "").trim();
+  const secondaryId = String(formData.get("secondaryId") ?? "").trim();
+  if (!primaryId || !secondaryId) throw new Error("Pilih klien yang akan digabungkan.");
+  if (primaryId === secondaryId) throw new Error("Pilih klien yang berbeda.");
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const [keep, drop] = await Promise.all([
+        tx.client.findUnique({
+          where: { id: primaryId },
+          select: { alamat: true, catatan: true, tags: true },
+        }),
+        tx.client.findUnique({
+          where: { id: secondaryId },
+          select: { id: true, alamat: true, catatan: true, tags: true },
+        }),
+      ]);
+      if (!keep || !drop) throw new Error("Klien tidak ditemukan.");
+
+      await tx.booking.updateMany({
+        where: { clientId: secondaryId },
+        data: { clientId: primaryId },
+      });
+
+      await tx.client.update({
+        where: { id: primaryId },
+        data: {
+          tags: mergeTags(keep.tags, drop.tags),
+          alamat: keep.alamat || drop.alamat,
+          catatan: keep.catatan || drop.catatan,
+        },
+      });
+
+      await tx.client.delete({ where: { id: secondaryId } });
+    });
+  } catch (error) {
+    if ((error as { code?: string }).code === "P2025") throw new Error("Klien tidak ditemukan.");
+    throw error;
+  }
+
+  await log("Gabung klien duplikat", "Client", primaryId);
+  revalidatePath("/dashboard/clients");
+  revalidatePath(`/dashboard/clients/${primaryId}`);
+  revalidatePath("/dashboard/bookings");
+  return primaryId;
+}
+
+export async function bulkDeleteClients(
+  _prev: { ok?: string; error?: string },
+  formData: FormData,
+): Promise<{ ok?: string; error?: string }> {
+  try {
+    const user = await requireUser();
+    if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+
+    const ids = [...new Set(formData.getAll("id").map(String).filter(Boolean))].slice(0, 100);
+    if (ids.length === 0) return { error: "Pilih minimal satu klien." };
+
+    const active = await prisma.booking.groupBy({
+      by: ["clientId"],
+      where: { clientId: { in: ids }, status: { in: ["PENDING", "CONFIRMED", "IN_PROGRESS"] } },
+    });
+    const blocked = new Set(active.map((row) => row.clientId).filter((id): id is string => Boolean(id)));
+    const { deletable, skipped } = partitionDeletable(ids, blocked);
+
+    if (deletable.length > 0) {
+      await prisma.client.deleteMany({ where: { id: { in: deletable } } });
+      await log(`Hapus ${deletable.length} klien massal`, "Client", "bulk");
+    }
+
+    revalidatePath("/dashboard/clients");
+    revalidatePath("/dashboard");
+    if (deletable.length === 0) {
+      return { error: "Semua klien terpilih masih punya booking aktif." };
+    }
+    return {
+      ok:
+        skipped.length > 0
+          ? `${deletable.length} klien dihapus, ${skipped.length} dilewati karena masih punya booking aktif.`
+          : `${deletable.length} klien dihapus.`,
+    };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Gagal menghapus klien." };
+  }
 }
 
 export async function bulkSetBookingStatus(
