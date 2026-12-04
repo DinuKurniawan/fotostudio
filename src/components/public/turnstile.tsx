@@ -27,13 +27,21 @@ const SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render
 
 /** Renders nothing until NEXT_PUBLIC_TURNSTILE_SITEKEY is set, so forms keep
  *  working locally and in preview without Turnstile configured. */
-export function Turnstile({ onToken }: { onToken: (token: string) => void }) {
+export function Turnstile({
+  onToken,
+  onError,
+}: {
+  onToken: (token: string) => void;
+  onError?: () => void;
+}) {
   const container = useRef<HTMLDivElement>(null);
   const widget = useRef<string | null>(null);
   const callback = useRef(onToken);
+  const failure = useRef(onError);
   useEffect(() => {
     callback.current = onToken;
-  }, [onToken]);
+    failure.current = onError;
+  }, [onToken, onError]);
 
   useEffect(() => {
     const siteKey = siteConfig.turnstileSiteKey;
@@ -47,8 +55,17 @@ export function Turnstile({ onToken }: { onToken: (token: string) => void }) {
         sitekey: siteKey,
         callback: (token) => callback.current(token),
         "expired-callback": () => callback.current(""),
-        "error-callback": () => callback.current(""),
+        "error-callback": () => {
+          callback.current("");
+          failure.current?.();
+        },
       });
+    }
+
+    function reportLoadFailure() {
+      if (disposed) return;
+      callback.current("");
+      failure.current?.();
     }
 
     const existing = document.getElementById(SCRIPT_ID) as HTMLScriptElement | null;
@@ -56,6 +73,7 @@ export function Turnstile({ onToken }: { onToken: (token: string) => void }) {
       render();
     } else if (existing) {
       existing.addEventListener("load", render);
+      existing.addEventListener("error", reportLoadFailure);
     } else {
       const script = document.createElement("script");
       script.id = SCRIPT_ID;
@@ -63,12 +81,14 @@ export function Turnstile({ onToken }: { onToken: (token: string) => void }) {
       script.async = true;
       script.defer = true;
       script.addEventListener("load", render);
+      script.addEventListener("error", reportLoadFailure);
       document.head.appendChild(script);
     }
 
     return () => {
       disposed = true;
       existing?.removeEventListener("load", render);
+      existing?.removeEventListener("error", reportLoadFailure);
       if (widget.current && window.turnstile) window.turnstile.remove(widget.current);
       widget.current = null;
       // Never leave a token behind for an unmounted widget.

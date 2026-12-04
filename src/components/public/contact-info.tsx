@@ -6,6 +6,7 @@ import { Mail, MapPin, Phone, Clock, ArrowRight } from "./icons";
 
 type ContactProfile = {
   email: string;
+  phone: string;
   whatsapp: string;
   whatsappDisplay: string;
   address: { street: string; locality: string; postalCode: string; countryName: string };
@@ -30,11 +31,12 @@ export function OpenBadge({ hours }: { hours: readonly OpeningHour[] }) {
     return () => window.clearInterval(id);
   }, [hours]);
 
-  if (!status) return null;
+  if (!status)
+    return <span aria-hidden="true" className="block h-6" />;
 
   return (
     <p
-      className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] uppercase tracking-[0.1em] ${
+      className={`inline-flex h-6 items-center gap-2 rounded-full px-3 text-[11px] uppercase tracking-[0.1em] ${
         status.open
           ? "bg-(--pub-success-bg) text-(--pub-success)"
           : "bg-(--pub-error-bg) text-(--pub-error)"
@@ -104,7 +106,22 @@ export function ContactInfo({ hours, profile }: Props) {
         </li>
 
         <li className="flex gap-4">
-          <Mail className="mt-0.5 size-5 shrink-0 text-(--pub-ink-900)" />
+          <Phone className="mt-0.5 size-5 shrink-0 text-(--pub-ink-900)" aria-hidden="true" />
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.1em] text-(--pub-text-on-light-muted)">
+              Telepon studio
+            </p>
+            <a
+              href={`tel:${profile.phone.replace(/[^\d+]/g, "")}`}
+              className="mt-1 inline-block text-(--pub-text-on-light) underline underline-offset-4 hover:text-(--pub-copper-700)"
+            >
+              {profile.phone}
+            </a>
+          </div>
+        </li>
+
+        <li className="flex gap-4">
+          <Mail className="mt-0.5 size-5 shrink-0 text-(--pub-ink-900)" aria-hidden="true" />
           <div>
             <p className="text-[11px] uppercase tracking-[0.1em] text-(--pub-text-on-light-muted)">
               Email

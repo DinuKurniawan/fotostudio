@@ -15,13 +15,25 @@ export function normaliseWa(value: string): string {
 }
 
 export const contactSchema = z.object({
-  nama: z.string().trim().min(2, "Nama minimal 2 karakter.").max(80),
-  email: z.email("Format email tidak valid."),
-  subjek: z.string().trim().min(3, "Subjek minimal 3 karakter.").max(120),
-  pesan: z.string().trim().min(10, "Pesan minimal 10 karakter.").max(2000),
+  nama: z.string().trim().min(2, "Nama minimal 2 karakter.").max(80, "Nama maksimal 80 karakter."),
+  email: z.email("Format email tidak valid.").max(160, "Email maksimal 160 karakter."),
+  subjek: z
+    .string()
+    .trim()
+    .min(3, "Subjek minimal 3 karakter.")
+    .max(120, "Subjek maksimal 120 karakter."),
+  pesan: z
+    .string()
+    .trim()
+    .min(10, "Pesan minimal 10 karakter.")
+    .max(2000, "Pesan maksimal 2.000 karakter."),
   /** Hidden field — a real visitor never fills this. */
-  honeypot: z.string().max(200).optional().default(""),
-  turnstileToken: z.string().optional().default(""),
+  honeypot: z.string().max(200, "Honeypot maksimal 200 karakter.").optional().default(""),
+  turnstileToken: z
+    .string()
+    .max(4096, "Token verifikasi tidak valid.")
+    .optional()
+    .default(""),
 });
 
 export type ContactInput = z.infer<typeof contactSchema>;

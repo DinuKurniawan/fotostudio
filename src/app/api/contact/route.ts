@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { notifyStudio } from "@/lib/notify";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
 import { contactSchema } from "@/lib/validation";
 import { verifyTurnstile } from "@/lib/turnstile";
@@ -57,6 +58,11 @@ export async function POST(request: Request) {
       { status: 500 },
     );
   }
+
+  // Same best-effort admin ping as bookings: only fires when the gateway is configured.
+  await notifyStudio(
+    `Pesan kontak baru: ${parsed.data.nama} (${parsed.data.email}) — ${parsed.data.subjek}. ${parsed.data.pesan}`,
+  );
 
   return NextResponse.json({ ok: true });
 }

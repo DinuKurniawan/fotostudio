@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { contactSchema, type ContactResult } from "@/lib/validation";
+import { siteConfig } from "@/lib/site-config";
 import { Check } from "./icons";
 import { Turnstile } from "./turnstile";
 
@@ -16,12 +18,23 @@ export function ContactForm() {
   const [message, setMessage] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileAttempt, setTurnstileAttempt] = useState(0);
+  const [turnstileFailed, setTurnstileFailed] = useState(false);
+  const successRef = useRef<HTMLDivElement>(null);
 
   /** Tokens are single-use: remount the widget after any failed submit. */
   function resetTurnstile() {
     setTurnstileToken("");
     setTurnstileAttempt((n) => n + 1);
   }
+
+  function retryTurnstile() {
+    setTurnstileFailed(false);
+    resetTurnstile();
+  }
+
+  useEffect(() => {
+    if (status === "sent") successRef.current?.focus();
+  }, [status]);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -51,6 +64,12 @@ export function ContactForm() {
       return;
     }
 
+    if (siteConfig.turnstileSiteKey && !turnstileToken) {
+      setErrors({});
+      setMessage("Selesaikan verifikasi keamanan dulu, lalu kirim lagi.");
+      return;
+    }
+
     setErrors({});
     setMessage(null);
     setStatus("sending");
@@ -60,6 +79,7 @@ export function ContactForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(parsed.data),
+        signal: AbortSignal.timeout(15_000),
       });
       const result = (await response.json()) as ContactResult;
       if (!result.ok) {
@@ -72,7 +92,7 @@ export function ContactForm() {
       form.reset();
       setStatus("sent");
     } catch {
-      setMessage("Gagal terhubung. Periksa koneksi lalu coba lagi.");
+      setMessage("Gagal terhubung atau server terlalu lama merespons. Periksa koneksi lalu coba lagi.");
       setStatus("idle");
       resetTurnstile();
     }
@@ -80,7 +100,12 @@ export function ContactForm() {
 
   if (status === "sent") {
     return (
-      <div role="status" className="border border-(--pub-sand-200) bg-white p-8">
+      <div
+        ref={successRef}
+        role="status"
+        tabIndex={-1}
+        className="border border-(--pub-sand-200) bg-white p-8 outline-none"
+      >
         <span className="grid size-12 place-items-center rounded-full bg-(--pub-success-bg) text-(--pub-success)">
           <Check className="size-6" />
         </span>
@@ -122,7 +147,28 @@ export function ContactForm() {
         <input id="kontak-website" name="honeypot" tabIndex={-1} autoComplete="off" />
       </div>
 
-      <Turnstile key={turnstileAttempt} onToken={setTurnstileToken} />
+      <Turnstile
+        key={turnstileAttempt}
+        onToken={(token) => {
+          setTurnstileToken(token);
+          if (token) setTurnstileFailed(false);
+        }}
+        onError={() => setTurnstileFailed(true)}
+      />
+
+      {turnstileFailed ? (
+        <p role="alert" className="text-sm text-(--pub-error)">
+          Verifikasi keamanan gagal dimuat. Periksa koneksi, lalu{" "}
+          <button
+            type="button"
+            onClick={retryTurnstile}
+            className="underline underline-offset-4 hover:text-(--pub-copper-700)"
+          >
+            coba lagi
+          </button>
+          .
+        </p>
+      ) : null}
 
       {message ? (
         <p role="alert" className="text-sm text-(--pub-error)">
@@ -140,7 +186,14 @@ export function ContactForm() {
 
       <p className="text-xs leading-[1.6] text-(--pub-text-on-light-muted)">
         Dengan mengirim pesan, kamu setuju data yang diisi dipakai untuk membalas pertanyaan ini.
-        Lihat Kebijakan Privasi untuk detail.
+        Baca{" "}
+        <Link
+          href="/kebijakan-privasi"
+          className="underline underline-offset-4 hover:text-(--pub-copper-700)"
+        >
+          Kebijakan Privasi
+        </Link>{" "}
+        untuk detail.
       </p>
     </form>
   );
@@ -151,6 +204,7 @@ function Field({
   name,
   error,
   textarea,
+  required,
   ...rest
 }: {
   label: string;
@@ -165,12 +219,19 @@ function Field({
     <div className="flex flex-col gap-2">
       <label htmlFor={id} className="text-[11px] font-medium uppercase tracking-[0.1em]">
         {label}
+        {required ? (
+          <span aria-hidden="true" className="text-(--pub-copper-700)">
+            {" "}
+            *
+          </span>
+        ) : null}
       </label>
       {textarea ? (
         <textarea
           id={id}
           name={name}
           rows={5}
+          required={required}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={`${FIELD} h-auto min-h-[140px] py-3`}
@@ -179,6 +240,7 @@ function Field({
         <input
           id={id}
           name={name}
+          required={required}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={FIELD}
