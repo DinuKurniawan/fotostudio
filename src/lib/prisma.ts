@@ -6,7 +6,12 @@ import { PrismaPg } from "@prisma/adapter-pg";
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 function createClient() {
-  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+  const adapter = new PrismaPg({
+    connectionString: process.env.DATABASE_URL,
+    // Vercel prerenders many pages in parallel and the database role only
+    // allows a handful of connections; one per process stays under the cap.
+    max: 1,
+  });
   return new PrismaClient({ adapter });
 }
 
