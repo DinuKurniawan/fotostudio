@@ -177,3 +177,13 @@ Aturan kendali *migration* dan *seeding* di bawah ini berlaku universal di **sel
   2. Pengujian ulang setelah perbaikan pada titik utama **maupun seluruh komponen, halaman, menu, dan fitur terkait yang diperbaiki dalam satu masalah tersebut** untuk membuktikan tidak ada bagian yang tertinggal atau tidak sinkron.
   3. Penambahan *automated regression test* terisolasi agar *bug* yang sama tidak pernah muncul kembali.
 - **Cegah *error* dan *bug* susulan:** Audit secara ketat potensi *race condition*, *unhandled promise rejection*, *null/undefined dereference*, kebocoran memori/koneksi, maupun ketidakkonsistenan *state* agar perbaikan tidak memicu *error* baru di bagian aplikasi lain.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

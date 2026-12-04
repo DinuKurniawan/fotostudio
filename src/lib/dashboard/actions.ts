@@ -251,6 +251,163 @@ export async function createManualBooking(formData: FormData) {
   return booking.kode;
 }
 
+export async function bulkSetBookingStatus(
+  _prev: { ok?: string; error?: string },
+  formData: FormData,
+): Promise<{ ok?: string; error?: string }> {
+  try {
+    const user = await requireUser();
+    if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+
+    const target = String(formData.get("status") ?? "") as BookingStatus;
+    const kodes = [...new Set(formData.getAll("kode").map(String).filter(Boolean))].slice(0, 100);
+    if (kodes.length === 0) return { error: "Pilih minimal satu booking." };
+
+    const sources = (Object.keys(BOOKING_FLOW) as BookingStatus[]).filter((status) =>
+      BOOKING_FLOW[status].includes(target),
+    );
+    if (!["CONFIRMED", "CANCELLED", "COMPLETED"].includes(target) || sources.length === 0) {
+      return { error: "Status tujuan tidak didukung untuk aksi massal." };
+    }
+
+    const { count } = await prisma.booking.updateMany({
+      where: { kode: { in: kodes }, status: { in: sources } },
+      data: { status: target },
+    });
+    if (count === 0) return { error: "Tidak ada booking yang bisa diubah ke status itu." };
+
+    await log(`Ubah status massal ke ${target}`, "Booking", "bulk");
+    revalidatePath("/dashboard/bookings");
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/payments");
+    revalidatePath("/dashboard/calendar");
+    return { ok: `${count} booking diperbarui.` };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Gagal memperbarui booking." };
+  }
+}
+
+/** Staff correction of the booking snapshot. Moving the slot re-checks the
+ *  room-day lock, exactly like the create flow. */
+export async function updateBooking(formData: FormData) {
+  const user = await requireUser();
+  if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+
+  const kode = String(formData.get("kode") ?? "");
+  const booking = await prisma.booking.findUnique({ where: { kode } });
+  if (!booking) throw new Error("Booking tidak ditemukan");
+
+  const nama = String(formData.get("nama") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const whatsapp = String(formData.get("whatsapp") ?? "").trim();
+  const paketNama = String(formData.get("paketNama") ?? "").trim();
+  const kategori = String(formData.get("kategori") ?? booking.kategori).trim();
+  const tanggalRaw = String(formData.get("tanggal") ?? "");
+  const waktu = String(formData.get("waktu") ?? "").trim();
+  const ruang = String(formData.get("ruang") ?? "").trim();
+  const total = Number(formData.get("total"));
+  const jumlahOrang = Number(formData.get("jumlahOrang"));
+  const catatan = String(formData.get("catatan") ?? "").trim() || null;
+
+  if (!nama || !email || !whatsapp || !paketNama || !tanggalRaw || !waktu) {
+    throw new Error("Lengkapi nama, kontak, paket, tanggal, dan jam.");
+  }
+  if (!Number.isFinite(total) || total < 0) throw new Error("Total tidak valid");
+  if (!ROOMS.some((room) => room.id === ruang)) throw new Error("Ruang tidak valid");
+
+  const tanggal = dateOnly(tanggalRaw);
+  const moved =
+    tanggal.getTime() !== booking.tanggal.getTime() ||
+    waktu !== booking.waktu ||
+    ruang !== booking.ruang;
+  const active = ["PENDING", "CONFIRMED", "IN_PROGRESS"].includes(booking.status);
+  if (moved && !active) {
+    throw new Error("Jadwal booking dengan status ini tidak bisa diubah.");
+  }
+
+  const [settings, bookSettings, catalog] = await Promise.all([
+    getPaymentSettings(),
+    getBookingSettings(),
+    prisma.package.findFirst({
+      where: { nama: paketNama },
+      select: { id: true, durasiMenit: true },
+    }),
+  ]);
+  const paketId = catalog?.id ?? booking.paketId;
+  const data = {
+    nama,
+    email,
+    whatsapp,
+    paketId,
+    paketNama,
+    kategori,
+    tanggal,
+    waktu,
+    ruang,
+    jumlahOrang: Number.isFinite(jumlahOrang) ? Math.min(20, Math.max(1, jumlahOrang)) : booking.jumlahOrang,
+    total,
+    dp: total === booking.total ? booking.dp : Math.round((total * settings.dpPercent) / 100),
+    catatan,
+  };
+
+  if (moved) {
+    const wanted = occupiedStarts(waktu, catalog?.durasiMenit ?? bookSettings.slotStepMinutes, bookSettings.slotStepMinutes);
+    const slotTaken = new Error(`Slot ${waktu} di ${ruang} sudah terisi.`);
+    let slotBlocked = false;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${slotLockKey(tanggalRaw, ruang)})::bigint)`;
+      const busy = await busySlots(tx, tanggalRaw, ruang, booking.id, bookSettings.slotStepMinutes);
+      if (wanted.some((start) => busy.has(start))) {
+        slotBlocked = true;
+        return;
+      }
+      if (await isDateBlocked(tx, tanggalRaw)) throw new Error(`Tanggal ${tanggalRaw} diblokir studio.`);
+      await tx.booking.update({ where: { id: booking.id }, data });
+    }, SLOT_TX_OPTIONS);
+
+    if (slotBlocked) throw slotTaken;
+  } else {
+    await prisma.booking.update({ where: { id: booking.id }, data });
+  }
+
+  await log("Ubah booking", "Booking", booking.id, booking.id);
+  revalidatePath("/dashboard/bookings");
+  revalidatePath(`/dashboard/bookings/${kode}`);
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/payments");
+  revalidatePath("/dashboard/calendar");
+}
+
+/** Hard delete is limited to bookings with no financial history. Everything
+ *  else must be cancelled/refunded so the audit trail survives. */
+export async function deleteBooking(formData: FormData) {
+  const user = await requireUser();
+  if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+
+  const kode = String(formData.get("kode") ?? "");
+  const booking = await prisma.booking.findUnique({
+    where: { kode },
+    include: { _count: { select: { payments: true } }, invoice: { select: { nomor: true } } },
+  });
+  if (!booking) throw new Error("Booking tidak ditemukan");
+  if (booking.invoice) {
+    throw new Error(`Booking punya invoice ${booking.invoice.nomor}. Batalkan booking agar riwayat tagihan tetap ada.`);
+  }
+  if (booking._count.payments > 0) {
+    throw new Error("Booking sudah punya pembayaran. Batalkan atau refund agar riwayat pembayaran tetap ada.");
+  }
+  if (!["PENDING", "CANCELLED", "REJECTED"].includes(booking.status)) {
+    throw new Error("Hanya booking yang belum berjalan yang bisa dihapus.");
+  }
+
+  await prisma.booking.delete({ where: { id: booking.id } });
+  await log("Hapus booking", "Booking", booking.id);
+  revalidatePath("/dashboard/bookings");
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/calendar");
+}
+
 export async function createInvoice(formData: FormData) {
   const user = await requireUser();
   if (user.role === "EDITOR") throw new Error("Tidak punya akses");

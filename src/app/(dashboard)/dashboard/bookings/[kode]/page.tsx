@@ -54,6 +54,12 @@ export default async function BookingDetailPage({ params }: PageProps<"/dashboar
               <IconChevronLeft size={16} />
               Kembali
             </Link>
+            <Link
+              href={`/dashboard/bookings/${booking.kode}/edit`}
+              className="inline-flex h-11 items-center gap-1.5 rounded-(--dash-radius-pill) bg-(--dash-surface-muted) px-4 text-[14px] font-medium text-(--dash-ink)"
+            >
+              Ubah
+            </Link>
             <StatusForm kode={booking.kode} status={booking.status} />
           </>
         }
@@ -129,7 +135,8 @@ export default async function BookingDetailPage({ params }: PageProps<"/dashboar
         </div>
 
         <div className="flex flex-col gap-5 xl:col-span-4">
-          <Card title="Pembayaran">
+          <div id="pembayaran" className="scroll-mt-24">
+            <Card title="Pembayaran">
             <div className="grid gap-3">
               <StatCard label="Total" value={rp(booking.total)} />
               <div className="rounded-[20px] bg-(--dash-surface-muted) p-4">
@@ -187,7 +194,8 @@ export default async function BookingDetailPage({ params }: PageProps<"/dashboar
             <div className="mt-5">
               <PaymentForm kode={booking.kode} remaining={remaining} />
             </div>
-          </Card>
+            </Card>
+          </div>
 
           <Card title="Aksi cepat">
             <div className="flex flex-col gap-2">

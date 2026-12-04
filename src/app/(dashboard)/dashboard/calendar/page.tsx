@@ -1,4 +1,4 @@
-import { requireScope, listBlockedDates, listBookings } from "@/lib/dashboard/queries";
+import { requireScope, listBlockedDates, listCalendarBookings } from "@/lib/dashboard/queries";
 import { PageHeader } from "@/components/dashboard/ui";
 import { CalendarView } from "./calendar-view";
 import { BlockForm } from "./block-form";
@@ -7,19 +7,17 @@ export const instant = false;
 
 export default async function CalendarPage() {
   await requireScope("calendar");
-  const [bookings, blocked] = await Promise.all([listBookings(), listBlockedDates()]);
+  const [bookings, blocked] = await Promise.all([listCalendarBookings(), listBlockedDates()]);
 
-  const events = bookings
-    .filter((booking) => booking.status !== "CANCELLED" && booking.status !== "REJECTED")
-    .map((booking) => ({
-      kode: booking.kode,
-      tanggal: new Date(booking.tanggal).toISOString().slice(0, 10),
-      waktu: booking.waktu,
-      nama: booking.nama,
-      kategori: booking.kategori as string,
-      ruang: booking.ruang as string,
-      status: booking.status as string,
-    }));
+  const events = bookings.map((booking) => ({
+    kode: booking.kode,
+    tanggal: new Date(booking.tanggal).toISOString().slice(0, 10),
+    waktu: booking.waktu,
+    nama: booking.nama,
+    kategori: booking.kategori as string,
+    ruang: booking.ruang as string,
+    status: booking.status as string,
+  }));
 
   const blocks = blocked.map((row) => ({
     id: row.id,

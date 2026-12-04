@@ -3,8 +3,10 @@ import "server-only";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser, type SessionUser } from "@/lib/auth/session";
-import type { UserRole } from "@/generated/prisma/enums";
+import type { Prisma } from "@/generated/prisma/client";
+import type { BookingStatus, PaymentStatus, UserRole } from "@/generated/prisma/enums";
 import { getNotificationPreferences } from "@/lib/settings-store";
+import { BOOKING_PAGE_SIZE, type BookingFilters } from "./booking-filters";
 import { jakartaMonthStart, jakartaToday, formatDate, rp } from "./format";
 
 /** Dashboard reads are request-scoped: the whole admin runs on live DB rows.
@@ -30,11 +32,199 @@ export function canAccess(role: UserRole, scope: DashboardScope): boolean {
   return ROLE_SCOPE[role].includes(scope);
 }
 
-export async function listBookings() {
+/** A day-only URL value as the UTC midnight stored in a @db.Date column. */
+function dateOnly(value: string): Date {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isNaN(date.getTime()) ? new Date(0) : date;
+}
+
+/** Filters shared by the list, the pagination count, and the CSV export. */
+function bookingWhere(filters: BookingFilters, now: Date): Prisma.BookingWhereInput {
+  const and: Prisma.BookingWhereInput[] = [];
+
+  if (filters.q) {
+    const contains = { contains: filters.q, mode: "insensitive" as const };
+    and.push({
+      OR: [
+        { kode: contains },
+        { nama: contains },
+        { email: contains },
+        { whatsapp: { contains: filters.q } },
+        { paketNama: contains },
+        { catatan: contains },
+        { invoice: { nomor: contains } },
+      ],
+    });
+  }
+  if (filters.status) and.push({ status: filters.status as BookingStatus });
+  if (filters.bayar) and.push({ paymentStatus: filters.bayar as PaymentStatus });
+  if (filters.kategori) and.push({ kategori: filters.kategori });
+  if (filters.ruang) and.push({ ruang: filters.ruang });
+  if (filters.dari) and.push({ tanggal: { gte: dateOnly(filters.dari) } });
+  if (filters.sampai) and.push({ tanggal: { lte: dateOnly(filters.sampai) } });
+  if (filters.tagihan === "tanpa") and.push({ invoice: { is: null } });
+  if (filters.tagihan === "telat") {
+    and.push({
+      invoice: {
+        is: { status: { in: ["SENT", "OVERDUE"] }, jatuhTempo: { lt: now } },
+      },
+    });
+  }
+  if (filters.tagihan === "aktif") {
+    and.push({ invoice: { is: { status: { notIn: ["PAID", "VOID"] } } } });
+  }
+
+  return and.length > 0 ? { AND: and } : {};
+}
+
+function bookingOrder(filters: BookingFilters): Prisma.BookingOrderByWithRelationInput[] {
+  const primary = { [filters.urut]: filters.arah } as Prisma.BookingOrderByWithRelationInput;
+  return filters.urut === "createdAt" ? [primary] : [primary, { createdAt: "desc" }];
+}
+
+const bookingListSelect = {
+  id: true,
+  kode: true,
+  nama: true,
+  email: true,
+  whatsapp: true,
+  paketNama: true,
+  kategori: true,
+  tanggal: true,
+  waktu: true,
+  ruang: true,
+  total: true,
+  status: true,
+  paymentStatus: true,
+  createdAt: true,
+  invoice: { select: { nomor: true, status: true, jatuhTempo: true } },
+} satisfies Prisma.BookingSelect;
+
+export type BookingListItem = {
+  id: string;
+  kode: string;
+  nama: string;
+  email: string;
+  whatsapp: string;
+  paketNama: string;
+  kategori: string;
+  tanggal: string;
+  waktu: string;
+  ruang: string;
+  total: number;
+  status: string;
+  paymentStatus: string;
+  createdAt: string;
+  invoice: { nomor: string; status: string; jatuhTempo: string } | null;
+};
+
+type BookingListRow = Prisma.BookingGetPayload<{ select: typeof bookingListSelect }>;
+
+function toListItem(row: BookingListRow, now: Date): BookingListItem {
+  const overdue =
+    row.invoice &&
+    row.invoice.status !== "PAID" &&
+    row.invoice.status !== "VOID" &&
+    row.invoice.jatuhTempo < now;
+
+  return {
+    id: row.id,
+    kode: row.kode,
+    nama: row.nama,
+    email: row.email,
+    whatsapp: row.whatsapp,
+    paketNama: row.paketNama,
+    kategori: row.kategori,
+    tanggal: row.tanggal.toISOString().slice(0, 10),
+    waktu: row.waktu,
+    ruang: row.ruang,
+    total: row.total,
+    status: row.status,
+    paymentStatus: row.paymentStatus,
+    createdAt: row.createdAt.toISOString(),
+    invoice: row.invoice
+      ? {
+          nomor: row.invoice.nomor,
+          status: overdue ? "OVERDUE" : row.invoice.status,
+          jatuhTempo: row.invoice.jatuhTempo.toISOString(),
+        }
+      : null,
+  };
+}
+
+export async function listBookings(filters: BookingFilters, now = new Date()) {
+  const where = bookingWhere(filters, now);
+
+  const [total, statusRows, sums, paid] = await Promise.all([
+    prisma.booking.count({ where }),
+    prisma.booking.groupBy({ by: ["status"], _count: { _all: true } }),
+    prisma.booking.aggregate({ where, _sum: { total: true, dp: true } }),
+    prisma.payment.aggregate({ where: { booking: where }, _sum: { jumlah: true } }),
+  ]);
+
+  const pageCount = Math.max(1, Math.ceil(total / BOOKING_PAGE_SIZE));
+  const page = Math.min(filters.page, pageCount);
+  const rows = await prisma.booking.findMany({
+    where,
+    orderBy: bookingOrder(filters),
+    skip: (page - 1) * BOOKING_PAGE_SIZE,
+    take: BOOKING_PAGE_SIZE,
+    select: bookingListSelect,
+  });
+
+  const counts: Record<string, number> = { ALL: 0 };
+  let all = 0;
+  for (const row of statusRows) {
+    counts[row.status] = row._count._all;
+    all += row._count._all;
+  }
+  counts.ALL = all;
+
+  const value = sums._sum.total ?? 0;
+  const paidSum = paid._sum.jumlah ?? 0;
+
+  return {
+    rows: rows.map((row) => toListItem(row, now)),
+    total,
+    counts,
+    page,
+    pageCount,
+    summary: {
+      count: total,
+      value,
+      dp: sums._sum.dp ?? 0,
+      paid: paidSum,
+      outstanding: Math.max(0, value - paidSum),
+    },
+  };
+}
+
+/** Every row matching the filters, used by the CSV export (no pagination). */
+export async function listBookingsForExport(filters: BookingFilters, now = new Date()) {
+  const rows = await prisma.booking.findMany({
+    where: bookingWhere(filters, now),
+    orderBy: bookingOrder(filters),
+    take: 5_000,
+    select: bookingListSelect,
+  });
+  return rows.map((row) => toListItem(row, now));
+}
+
+/** Every booking the calendar has to render; cancelled ones never hold a slot. */
+export async function listCalendarBookings() {
   return prisma.booking.findMany({
-    orderBy: { createdAt: "desc" },
-    include: { client: true },
-    take: 200,
+    where: { status: { notIn: ["CANCELLED", "REJECTED"] } },
+    orderBy: [{ tanggal: "asc" }, { waktu: "asc" }],
+    take: 2_000,
+    select: {
+      kode: true,
+      tanggal: true,
+      waktu: true,
+      nama: true,
+      kategori: true,
+      ruang: true,
+      status: true,
+    },
   });
 }
 
