@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { CATEGORY_SLUGS, CATEGORY_SLUG_RE } from "@/lib/categories";
 import { requireUser } from "@/lib/auth/session";
 import { normaliseWa, waSchema } from "@/lib/validation";
+import { sendEmail } from "@/lib/email";
 import { mergeTags, partitionDeletable } from "./client-merge";
 import {
   DateBlockedError,
@@ -652,15 +653,264 @@ export async function createInvoice(formData: FormData) {
   return nomor;
 }
 
-export async function markMessage(formData: FormData) {
+const MESSAGE_STATUS_VALUES = ["NEW", "READ", "REPLIED", "ARCHIVED", "SPAM"] as const;
+type MessageStatusValue = (typeof MESSAGE_STATUS_VALUES)[number];
+
+export async function markMessage(formData: FormData): Promise<{ ok?: boolean; error?: string }> {
   const user = await requireUser();
   if (user.role === "EDITOR") throw new Error("Tidak punya akses");
-  const id = String(formData.get("id") ?? "");
-  const status = String(formData.get("status") ?? "ARCHIVED");
-  if (status !== "NEW" && status !== "REPLIED" && status !== "ARCHIVED") throw new Error("Status tidak valid");
-  await prisma.message.update({ where: { id }, data: { status, repliedAt: status === "REPLIED" ? new Date() : null } });
+  const id = String(formData.get("id") ?? "").trim();
+  const raw = String(formData.get("status") ?? "ARCHIVED");
+  if (!id) return { error: "Pesan tidak ditemukan." };
+  if (!(MESSAGE_STATUS_VALUES as readonly string[]).includes(raw)) return { error: "Status tidak valid" };
+  const status = raw as MessageStatusValue;
+  try {
+    // Keep an earlier reply timestamp when a thread is archived or reopened;
+    // only a fresh "replied" overwrites it.
+    await prisma.message.update({
+      where: { id },
+      data: {
+        status,
+        ...(status === "REPLIED" ? { repliedAt: new Date() } : {}),
+        spamAt: status === "SPAM" ? new Date() : null,
+      },
+    });
+  } catch (error) {
+    if ((error as { code?: string }).code === "P2025") return { error: "Pesan sudah tidak ada." };
+    throw error;
+  }
   revalidatePath("/dashboard/inbox");
   revalidatePath("/dashboard", "layout");
+  return { ok: true };
+}
+
+/** Opening a NEW message moves it to READ; the conditional update keeps a
+ *  concurrent reply/archive from being overwritten. */
+export async function markMessageRead(formData: FormData): Promise<{ ok?: boolean; error?: string }> {
+  const user = await requireUser();
+  if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) return { error: "Pesan tidak ditemukan." };
+  const { count } = await prisma.message.updateMany({
+    where: { id, status: "NEW" },
+    data: { status: "READ" },
+  });
+  if (count > 0) {
+    revalidatePath("/dashboard/inbox");
+    revalidatePath("/dashboard", "layout");
+  }
+  return { ok: true };
+}
+
+export async function deleteMessage(formData: FormData): Promise<{ ok?: boolean; error?: string }> {
+  const user = await requireUser();
+  if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) return { error: "Pesan tidak ditemukan." };
+  try {
+    await prisma.message.delete({ where: { id } });
+  } catch (error) {
+    if ((error as { code?: string }).code === "P2025") return { error: "Pesan sudah tidak ada." };
+    throw error;
+  }
+  await log("Hapus pesan", "Message", id);
+  revalidatePath("/dashboard/inbox");
+  revalidatePath("/dashboard", "layout");
+  return { ok: true };
+}
+
+export async function updateMessageMeta(
+  _prev: { ok?: string; error?: string },
+  formData: FormData,
+): Promise<{ ok?: string; error?: string }> {
+  const user = await requireUser();
+  if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) return { error: "Pesan tidak ditemukan." };
+
+  const priority = String(formData.get("priority") ?? "NORMAL");
+  if (!["LOW", "NORMAL", "HIGH"].includes(priority)) return { error: "Prioritas tidak valid." };
+  const internalNote = String(formData.get("internalNote") ?? "").trim();
+  if (internalNote.length > 2_000) return { error: "Catatan maksimal 2.000 karakter." };
+
+  const assignedToId = String(formData.get("assignedToId") ?? "").trim();
+  if (assignedToId) {
+    const assignee = await prisma.user.findFirst({
+      where: { id: assignedToId, isActive: true, role: { in: ["OWNER", "STAFF"] } },
+      select: { id: true },
+    });
+    if (!assignee) return { error: "Petugas tidak tersedia." };
+  }
+
+  try {
+    await prisma.message.update({
+      where: { id },
+      data: {
+        priority: priority as "LOW" | "NORMAL" | "HIGH",
+        internalNote: internalNote || null,
+        assignedToId: assignedToId || null,
+      },
+    });
+  } catch (error) {
+    if ((error as { code?: string }).code === "P2025") return { error: "Pesan sudah tidak ada." };
+    throw error;
+  }
+  revalidatePath("/dashboard/inbox");
+  return { ok: "Detail pesan disimpan." };
+}
+
+export async function addReply(
+  _prev: { ok?: string; error?: string },
+  formData: FormData,
+): Promise<{ ok?: string; error?: string }> {
+  const user = await requireUser();
+  if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+  const id = String(formData.get("id") ?? "").trim();
+  const body = String(formData.get("body") ?? "").trim();
+  if (!id) return { error: "Pesan tidak ditemukan." };
+  if (body.length < 2) return { error: "Tulis balasan minimal 2 karakter." };
+  if (body.length > 5_000) return { error: "Balasan maksimal 5.000 karakter." };
+
+  const message = await prisma.message.findUnique({
+    where: { id },
+    select: { email: true, subjek: true },
+  });
+  if (!message) return { error: "Pesan sudah tidak ada." };
+
+  // Deliver first: a logged reply that never left would mark the thread as
+  // answered while the visitor is still waiting.
+  const delivery = await sendEmail({
+    to: message.email,
+    subject: `Re: ${message.subjek}`,
+    text: body,
+  });
+  if (!delivery.sent && delivery.error) {
+    return {
+      error: `Email gagal dikirim (${delivery.error}). Balasan belum disimpan. Periksa API key dan domain EMAIL_FROM di Resend.`,
+    };
+  }
+
+  try {
+    await prisma.$transaction([
+      prisma.messageReply.create({
+        data: { messageId: id, actorId: user.id, actorNama: user.name, body },
+      }),
+      prisma.message.update({
+        where: { id },
+        data: { status: "REPLIED", repliedAt: new Date(), spamAt: null },
+      }),
+    ]);
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code === "P2025" || code === "P2003") return { error: "Pesan sudah tidak ada." };
+    throw error;
+  }
+  await log(delivery.sent ? "Kirim balasan pesan" : "Catat balasan pesan", "Message", id);
+  revalidatePath("/dashboard/inbox");
+  revalidatePath("/dashboard", "layout");
+  return {
+    ok: delivery.sent
+      ? "Balasan terkirim lewat email dan tercatat."
+      : "Balasan dicatat. Email otomatis belum aktif — kirim lewat klien email.",
+  };
+}
+
+export async function blockSender(formData: FormData): Promise<{ ok?: boolean; error?: string }> {
+  const user = await requireUser();
+  if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const id = String(formData.get("id") ?? "").trim();
+  if (!z.email().safeParse(email).success) return { error: "Email pengirim tidak valid." };
+
+  await prisma.blockedSender.upsert({
+    where: { email },
+    create: { email },
+    update: {},
+  });
+  if (id) {
+    await prisma.message.updateMany({
+      where: { id },
+      data: { status: "SPAM", spamAt: new Date() },
+    });
+  }
+  await log("Blokir pengirim", "BlockedSender", email);
+  revalidatePath("/dashboard/inbox");
+  revalidatePath("/dashboard", "layout");
+  return { ok: true };
+}
+
+export async function unblockSender(formData: FormData): Promise<{ ok?: boolean; error?: string }> {
+  const user = await requireUser();
+  if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  if (!z.email().safeParse(email).success) return { error: "Email pengirim tidak valid." };
+  await prisma.blockedSender.deleteMany({ where: { email } });
+  await log("Buka blokir pengirim", "BlockedSender", email);
+  revalidatePath("/dashboard/inbox");
+  return { ok: true };
+}
+
+export async function toggleMessageStar(formData: FormData): Promise<{ ok?: boolean; error?: string }> {
+  const user = await requireUser();
+  if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) return { error: "Pesan tidak ditemukan." };
+  try {
+    const current = await prisma.message.findUnique({ where: { id }, select: { starred: true } });
+    if (!current) return { error: "Pesan sudah tidak ada." };
+    await prisma.message.update({ where: { id }, data: { starred: !current.starred } });
+  } catch (error) {
+    if ((error as { code?: string }).code === "P2025") return { error: "Pesan sudah tidak ada." };
+    throw error;
+  }
+  revalidatePath("/dashboard/inbox");
+  return { ok: true };
+}
+
+export async function bulkMessages(
+  _prev: { ok?: string; error?: string },
+  formData: FormData,
+): Promise<{ ok?: string; error?: string }> {
+  try {
+    const user = await requireUser();
+    if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+
+    const ids = [...new Set(formData.getAll("id").map(String).filter(Boolean))].slice(0, 100);
+    if (ids.length === 0) return { error: "Pilih minimal satu pesan." };
+
+    const intent = String(formData.get("intent") ?? "");
+    if (intent === "DELETE") {
+      const { count } = await prisma.message.deleteMany({ where: { id: { in: ids } } });
+      if (count === 0) return { error: "Pesan terpilih sudah tidak ada." };
+      await log(`Hapus ${count} pesan massal`, "Message", "bulk");
+      revalidatePath("/dashboard/inbox");
+      revalidatePath("/dashboard", "layout");
+      return { ok: `${count} pesan dihapus.` };
+    }
+
+    const status: MessageStatusValue | "" =
+      intent === "ARCHIVE"
+        ? "ARCHIVED"
+        : intent === "RESTORE"
+          ? "READ"
+          : intent === "SPAM"
+            ? "SPAM"
+            : intent === "READ"
+              ? "READ"
+              : "";
+    if (!status) return { error: "Aksi pesan tidak valid." };
+
+    const { count } = await prisma.message.updateMany({
+      where: { id: { in: ids } },
+      data: { status, spamAt: status === "SPAM" ? new Date() : null },
+    });
+    if (count === 0) return { error: "Pesan terpilih sudah tidak ada." };
+    revalidatePath("/dashboard/inbox");
+    revalidatePath("/dashboard", "layout");
+    return { ok: count === 1 ? "1 pesan diperbarui." : `${count} pesan diperbarui.` };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Gagal memperbarui pesan." };
+  }
 }
 
 export async function moderateTestimonial(formData: FormData) {

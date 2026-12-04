@@ -61,8 +61,16 @@ enum ContentStatus {
 
 enum MessageStatus {
   NEW
+  READ
   REPLIED
   ARCHIVED
+  SPAM
+}
+
+enum MessagePriority {
+  LOW
+  NORMAL
+  HIGH
 }
 
 enum ReviewStatus {
@@ -106,6 +114,8 @@ model User {
 
   posts        Post[]
   logs         ActivityLog[]
+  assignedMessages Message[] @relation("AssignedMessages")
+  messageReplies   MessageReply[] @relation("MessageReplies")
 
   @@map("users")
 }
@@ -314,11 +324,63 @@ model Message {
   subjek    String
   pesan     String
   status    MessageStatus @default(NEW)
+  priority  MessagePriority @default(NORMAL)
+  starred   Boolean       @default(false)
+  spamAt    DateTime?
+  internalNote String?
+  assignedToId String?
+  assignedTo User?       @relation("AssignedMessages", fields: [assignedToId], references: [id], onDelete: SetNull)
+  replies   MessageReply[]
+  attachments MessageAttachment[]
   createdAt DateTime      @default(now())
   repliedAt DateTime?
+  updatedAt DateTime      @default(now()) @updatedAt
 
   @@index([status, createdAt])
+  @@index([assignedToId, status])
   @@map("messages")
+}
+
+/// Manual reply log. Delivery goes through Resend when configured; otherwise the
+/// operator sends from their own email client.
+model MessageReply {
+  id        String   @id @default(cuid())
+  messageId String
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  actorId   String?
+  actor     User?    @relation("MessageReplies", fields: [actorId], references: [id], onDelete: SetNull)
+  actorNama String
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([messageId, createdAt])
+  @@map("message_replies")
+}
+
+/// Files sent with the public contact form. Objects live in the private R2
+/// bucket; the dashboard serves them through short-lived presigned URLs.
+model MessageAttachment {
+  id          String   @id @default(cuid())
+  messageId   String
+  message     Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  fileName    String
+  contentType String
+  size        Int
+  key         String   @unique
+  createdAt   DateTime @default(now())
+
+  @@index([messageId])
+  @@map("message_attachments")
+}
+
+/// Senders the contact form silently ignores. Stored lower-case.
+model BlockedSender {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@map("blocked_senders")
 }
 
 model Testimonial {

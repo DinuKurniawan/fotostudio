@@ -8,6 +8,7 @@ import type { BookingStatus, PaymentStatus, UserRole } from "@/generated/prisma/
 import { getNotificationPreferences } from "@/lib/settings-store";
 import { BOOKING_PAGE_SIZE, type BookingFilters } from "./booking-filters";
 import { CLIENT_PAGE_SIZE, type ClientFilters } from "./client-filters";
+import { INBOX_PAGE_SIZE, type InboxFilters, type InboxStatus } from "./inbox-filters";
 import { waKey } from "./client-merge";
 import { jakartaMonthStart, jakartaToday, formatDate, rp } from "./format";
 
@@ -328,8 +329,147 @@ export async function findClientDuplicates(client: { id: string; nama: string; w
   );
 }
 
-export async function listMessages() {
-  return prisma.message.findMany({ orderBy: { createdAt: "desc" }, take: 100 });
+/** One page of messages plus honest totals per tab. The old fixed `take: 100`
+ *  silently hid everything older. */
+export async function listMessages(
+  filters: InboxFilters = { q: "", status: "ALL", dari: "", sampai: "", page: 1 },
+) {
+  const base: Prisma.MessageWhereInput = {};
+  if (filters.q) {
+    base.OR = [
+      { nama: { contains: filters.q, mode: "insensitive" } },
+      { email: { contains: filters.q, mode: "insensitive" } },
+      { subjek: { contains: filters.q, mode: "insensitive" } },
+      { pesan: { contains: filters.q, mode: "insensitive" } },
+    ];
+  }
+  if (filters.dari || filters.sampai) {
+    base.createdAt = {
+      ...(filters.dari ? { gte: new Date(`${filters.dari}T00:00:00+07:00`) } : {}),
+      ...(filters.sampai
+        ? { lt: new Date(new Date(`${filters.sampai}T00:00:00+07:00`).getTime() + 86_400_000) }
+        : {}),
+    };
+  }
+
+  const where: Prisma.MessageWhereInput =
+    filters.status === "ALL" ? base : { ...base, status: filters.status };
+
+  const [total, grouped] = await Promise.all([
+    prisma.message.count({ where }),
+    prisma.message.groupBy({ by: ["status"], where: base, _count: { _all: true } }),
+  ]);
+
+  const counts: Record<InboxStatus, number> = {
+    ALL: 0,
+    NEW: 0,
+    READ: 0,
+    REPLIED: 0,
+    ARCHIVED: 0,
+    SPAM: 0,
+  };
+  for (const row of grouped) {
+    counts[row.status] = row._count._all;
+    counts.ALL += row._count._all;
+  }
+
+  const pages = Math.max(1, Math.ceil(total / INBOX_PAGE_SIZE));
+  const page = Math.min(filters.page, pages);
+
+  const messages = await prisma.message.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    skip: (page - 1) * INBOX_PAGE_SIZE,
+    take: INBOX_PAGE_SIZE,
+    select: {
+      id: true,
+      nama: true,
+      email: true,
+      subjek: true,
+      pesan: true,
+      status: true,
+      priority: true,
+      starred: true,
+      spamAt: true,
+      internalNote: true,
+      assignedTo: { select: { id: true, name: true } },
+      replies: {
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        select: { id: true, actorNama: true, body: true, createdAt: true },
+      },
+      attachments: {
+        select: { id: true, fileName: true, contentType: true, size: true },
+      },
+      createdAt: true,
+      repliedAt: true,
+    },
+  });
+
+  return { messages, counts, total, page, pages };
+}
+
+/** Deep-linked message; kept separate so it can live outside the current page
+ *  or even outside the active tab. */
+export async function getMessage(id: string) {
+  return prisma.message.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      nama: true,
+      email: true,
+      subjek: true,
+      pesan: true,
+      status: true,
+      priority: true,
+      starred: true,
+      spamAt: true,
+      internalNote: true,
+      assignedTo: { select: { id: true, name: true } },
+      replies: {
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        select: { id: true, actorNama: true, body: true, createdAt: true },
+      },
+      attachments: {
+        select: { id: true, fileName: true, contentType: true, size: true },
+      },
+      createdAt: true,
+      repliedAt: true,
+    },
+  });
+}
+
+/** Active OWNER/STAFF accounts that can own an inquiry. Editors never see the
+ *  inbox, so assigning to them would create dead work. */
+export async function listMessageAssignees() {
+  return prisma.user.findMany({
+    where: { isActive: true, role: { in: ["OWNER", "STAFF"] } },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
+}
+
+/** Lower-cased email → blocked flag for the current page. */
+export async function blockedEmails(emails: string[]) {
+  const normalized = [...new Set(emails.map((email) => email.trim().toLowerCase()).filter(Boolean))];
+  if (normalized.length === 0) return {} as Record<string, boolean>;
+  const rows = await prisma.blockedSender.findMany({
+    where: { email: { in: normalized } },
+    select: { email: true },
+  });
+  return Object.fromEntries(rows.map((row) => [row.email, true]));
+}
+
+/** Email → client id for the current page, so the detail can link to the CRM
+ *  record without a query per row. */
+export async function clientIdsByEmail(emails: string[]) {
+  if (emails.length === 0) return {} as Record<string, string>;
+  const rows = await prisma.client.findMany({
+    where: { email: { in: emails, mode: "insensitive" } },
+    select: { id: true, email: true },
+  });
+  return Object.fromEntries(rows.map((row) => [row.email.toLowerCase(), row.id]));
 }
 
 export async function listTestimonials() {
@@ -536,7 +676,7 @@ export async function listNotifications(
         id: message.id,
         title: message.subjek,
         detail: message.nama,
-        href: "/dashboard/inbox",
+        href: `/dashboard/inbox?pesan=${message.id}`,
       })),
     },
     {

@@ -129,7 +129,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         id: message.id,
         title: message.subjek,
         detail: `${message.nama} · ${formatDate(message.createdAt)}`,
-        href: "/dashboard/inbox",
+        href: `/dashboard/inbox?pesan=${message.id}`,
       })),
     },
   ].filter((group) => group.items.length > 0);

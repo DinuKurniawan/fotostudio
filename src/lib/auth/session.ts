@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { signSessionToken, verifySessionToken } from "@/lib/auth/jwt";
 import { SESSION_COOKIE, SESSION_TTL_MS } from "@/lib/auth/policy";
@@ -79,6 +80,10 @@ export async function destroySession(): Promise<void> {
 /** Secure check: verifies the JWT signature, then re-reads the user from the DB
  *  so deactivation and role changes take effect without waiting for expiry. */
 export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
+  // Session validation parses the JWT against the current clock, so it must run
+  // per request; otherwise Next's partial prerender rejects `new Date()` inside
+  // jose with blocking-prerender-current-time.
+  await connection();
   const cookieStore = await cookies();
   const claims = await verifySessionToken(cookieStore.get(SESSION_COOKIE)?.value);
   if (!claims) return null;
@@ -97,6 +102,7 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
 /** The current token's device id, or null for tokens issued before the device
  *  list existed. */
 export const getSessionId = cache(async (): Promise<string | null> => {
+  await connection();
   const cookieStore = await cookies();
   const claims = await verifySessionToken(cookieStore.get(SESSION_COOKIE)?.value);
   return claims?.sid ?? null;

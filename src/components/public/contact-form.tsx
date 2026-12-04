@@ -4,6 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { contactSchema, type ContactResult } from "@/lib/validation";
 import { siteConfig } from "@/lib/site-config";
+import {
+  ATTACHMENT_MAX_BYTES,
+  ATTACHMENT_MAX_FILES,
+  ATTACHMENT_TOTAL_MAX_BYTES,
+} from "@/lib/inbox-attachments";
 import { Check } from "./icons";
 import { Turnstile } from "./turnstile";
 
@@ -12,7 +17,7 @@ const FIELD =
 
 type Status = "idle" | "sending" | "sent";
 
-export function ContactForm() {
+export function ContactForm({ allowAttachments = false }: { allowAttachments?: boolean }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState<string | null>(null);
@@ -39,13 +44,13 @@ export function ContactForm() {
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const data = Object.fromEntries(new FormData(form));
+    const formData = new FormData(form);
     const payload = {
-      nama: String(data.nama ?? ""),
-      email: String(data.email ?? ""),
-      subjek: String(data.subjek ?? ""),
-      pesan: String(data.pesan ?? ""),
-      honeypot: String(data.honeypot ?? ""),
+      nama: String(formData.get("nama") ?? ""),
+      email: String(formData.get("email") ?? ""),
+      subjek: String(formData.get("subjek") ?? ""),
+      pesan: String(formData.get("pesan") ?? ""),
+      honeypot: String(formData.get("honeypot") ?? ""),
       turnstileToken,
     };
 
@@ -64,6 +69,20 @@ export function ContactForm() {
       return;
     }
 
+    const files = formData
+      .getAll("files")
+      .filter((entry): entry is File => entry instanceof File && entry.size > 0);
+    if (
+      files.length > ATTACHMENT_MAX_FILES ||
+      files.some((file) => file.size > ATTACHMENT_MAX_BYTES) ||
+      files.reduce((sum, file) => sum + file.size, 0) > ATTACHMENT_TOTAL_MAX_BYTES
+    ) {
+      setErrors({ files: "Maksimal 3 file, 5 MB per file, total 12 MB (PDF/JPG/PNG)." });
+      setMessage(null);
+      form.querySelector<HTMLElement>('[name="files"]')?.focus();
+      return;
+    }
+
     if (siteConfig.turnstileSiteKey && !turnstileToken) {
       setErrors({});
       setMessage("Selesaikan verifikasi keamanan dulu, lalu kirim lagi.");
@@ -75,11 +94,11 @@ export function ContactForm() {
     setStatus("sending");
 
     try {
+      formData.set("turnstileToken", turnstileToken);
       const response = await fetch("/api/contact", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(parsed.data),
-        signal: AbortSignal.timeout(15_000),
+        body: formData,
+        signal: AbortSignal.timeout(30_000),
       });
       const result = (await response.json()) as ContactResult;
       if (!result.ok) {
@@ -140,6 +159,32 @@ export function ContactForm() {
       </div>
       <Field label="Subjek" name="subjek" error={errors.subjek} required />
       <Field label="Pesan" name="pesan" error={errors.pesan} textarea required />
+
+      {allowAttachments ? (
+        <div className="flex flex-col gap-2">
+          <label htmlFor="contact-files" className="text-[11px] font-medium uppercase tracking-[0.1em]">
+            Lampiran <span className="font-normal normal-case tracking-normal text-(--pub-text-on-light-muted)">(opsional)</span>
+          </label>
+          <input
+            id="contact-files"
+            name="files"
+            type="file"
+            multiple
+            accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+            aria-invalid={errors.files ? true : undefined}
+            aria-describedby="contact-files-hint"
+            className="w-full rounded-[2px] border border-(--pub-border-strong) bg-white p-3 text-sm file:mr-3 file:rounded-[2px] file:border-0 file:bg-(--pub-sand-100) file:px-3 file:py-2 file:text-[11px] file:font-medium file:uppercase file:tracking-[0.1em] file:text-(--pub-ink-900) hover:file:bg-(--pub-sand-200)"
+          />
+          <p id="contact-files-hint" className="text-xs leading-[1.6] text-(--pub-text-on-light-muted)">
+            Maksimal 3 file, 5 MB per file (PDF, JPG, PNG), total 12 MB.
+          </p>
+          {errors.files ? (
+            <p role="alert" className="text-xs text-(--pub-error)">
+              {errors.files}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* Honeypot: hidden from people, irresistible to bots. */}
       <div aria-hidden="true" className="hidden">

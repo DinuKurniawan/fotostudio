@@ -11,6 +11,7 @@ import { ArrowRight } from "@/components/public/icons";
 import { getPublicFaq, getPublicSiteProfile } from "@/lib/content-store";
 import { getPublicDpPercent } from "@/lib/settings-store";
 import { applyDpPercent } from "@/lib/payment-copy";
+import { r2Configured } from "@/lib/r2";
 
 /** Reads the same profile as the page, so an edited address never leaves stale metadata. */
 export async function generateMetadata(): Promise<Metadata> {
@@ -156,7 +157,7 @@ export default async function ContactPage() {
               <p className="mt-2 mb-8 text-sm leading-[1.65] text-(--pub-text-on-light-muted)">
                 Ceritakan tanggal, jenis sesi, dan pertanyaanmu. Semua field bertanda wajib.
               </p>
-              <ContactForm />
+              <ContactForm allowAttachments={r2Configured()} />
             </div>
           </div>
         </section>

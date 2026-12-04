@@ -38,8 +38,16 @@ export const INVOICE_STATUS = {
 
 export const MESSAGE_STATUS = {
   NEW: { label: "Baru", tone: "info" },
+  READ: { label: "Dibaca", tone: "neutral" },
   REPLIED: { label: "Dibalas", tone: "success" },
   ARCHIVED: { label: "Arsip", tone: "neutral" },
+  SPAM: { label: "Spam", tone: "danger" },
+} as const satisfies Record<string, { label: string; tone: Tone }>;
+
+export const MESSAGE_PRIORITY = {
+  LOW: { label: "Rendah", tone: "neutral" },
+  NORMAL: { label: "Normal", tone: "neutral" },
+  HIGH: { label: "Prioritas", tone: "warning" },
 } as const satisfies Record<string, { label: string; tone: Tone }>;
 
 export const REVIEW_STATUS = {
@@ -138,6 +146,19 @@ const longDate = new Intl.DateTimeFormat("id-ID", {
 
 export function formatDate(value: Date | string): string {
   return shortDate.format(new Date(value));
+}
+
+const dateTime = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Asia/Jakarta",
+});
+
+export function formatDateTime(value: Date | string): string {
+  return dateTime.format(new Date(value));
 }
 
 export function formatLongDate(value: Date | string): string {
