@@ -104,7 +104,7 @@ export function FaqManager({
     <div className="flex flex-col gap-5">
       <Card
         title="Pertanyaan"
-        subtitle="Kelompok dan pertanyaan yang tampil di halaman FAQ serta halaman Kontak."
+        subtitle="Kelompok dan pertanyaan yang tampil di halaman FAQ serta Kontak. Persentase DP mengikuti Pengaturan Pembayaran."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <AddButton

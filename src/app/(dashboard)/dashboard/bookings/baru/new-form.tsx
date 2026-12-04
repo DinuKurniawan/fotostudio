@@ -11,7 +11,15 @@ type CreateResult = { error?: string; ok?: string };
 
 /** Manual booking form — spec §5.5. Uses the same fields as the public wizard
  *  so staff and clients describe a session the same way. */
-export function NewBookingForm({ clients, packages }: { clients: Client[]; packages: { id: string; nama: string; kategori: string; harga: number }[] }) {
+export function NewBookingForm({
+  clients,
+  packages,
+  dpPercent,
+}: {
+  clients: Client[];
+  packages: { id: string; nama: string; kategori: string; harga: number }[];
+  dpPercent: number;
+}) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const { show } = useToast();
@@ -103,7 +111,7 @@ export function NewBookingForm({ clients, packages }: { clients: Client[]; packa
       <div className="xl:col-span-4">
         <Card title="Simpan">
           <p className="text-[13px] leading-5 text-(--dash-text-secondary)">
-            DP dihitung otomatis 30% dari total. Booking masuk dengan status Pending dan klien dibuat bila belum ada.
+            DP dihitung otomatis {dpPercent}% dari total. Booking masuk dengan status Pending dan klien dibuat bila belum ada.
           </p>
           {state.error ? (
             <p role="alert" className="mt-4 rounded-(--dash-radius-inner) bg-(--dash-danger-bg) px-3 py-2 text-[13px] text-(--dash-danger-text)">

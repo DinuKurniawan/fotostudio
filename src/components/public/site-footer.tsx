@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { whatsappLinkFor } from "@/lib/site-config";
 import { getPublicSiteProfile } from "@/lib/content-store";
+import { getPublicCategories } from "@/lib/public/queries";
 import { LenscraftMark } from "@/components/brand-mark";
 import { ArrowRight, Mail, MapPin, Phone } from "./icons";
 import { SelectionBar } from "./booking-selection";
@@ -15,13 +16,18 @@ export async function SiteFooter() {
     { label: "Tentang Kami", href: "/tentang-kami" },
   ];
 
+  const visibleSlugs = new Set(
+    (await getPublicCategories())
+      .filter((category) => category.tampil)
+      .map((category) => category.slug),
+  );
   const services = [
     { label: "Wedding & Pre-wedding", href: "/portofolio/wedding" },
     { label: "Graduation", href: "/portofolio/graduation" },
     { label: "Family & Maternity", href: "/portofolio/family" },
     { label: "Product & Commercial", href: "/portofolio/product" },
     { label: "Self-Photo Studio", href: "/portofolio/studio" },
-  ];
+  ].filter((item) => visibleSlugs.has(item.href.slice("/portofolio/".length)));
 
   return (
     <>

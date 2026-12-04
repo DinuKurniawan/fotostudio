@@ -6,6 +6,8 @@ import { SiteFooter } from "@/components/public/site-footer";
 import { FaqSearch } from "@/components/public/faq-search";
 import { ArrowRight, Mail } from "@/components/public/icons";
 import { getPublicFaq, getPublicSiteProfile } from "@/lib/content-store";
+import { getPublicDpPercent } from "@/lib/settings-store";
+import { applyDpPercent } from "@/lib/payment-copy";
 import { siteConfig, whatsappLinkFor } from "@/lib/site-config";
 
 export const metadata: Metadata = {
@@ -22,9 +24,18 @@ export const metadata: Metadata = {
 };
 
 export default async function FaqPage() {
-  const [content, profile] = await Promise.all([getPublicFaq(), getPublicSiteProfile()]);
+  const [content, profile, dpPercent] = await Promise.all([
+    getPublicFaq(),
+    getPublicSiteProfile(),
+    getPublicDpPercent(),
+  ]);
   const groups = content
-    .map((group) => ({ ...group, items: group.items.filter((item) => item.tampil) }))
+    .map((group) => ({
+      ...group,
+      items: group.items
+        .filter((item) => item.tampil)
+        .map((item) => ({ ...item, jawab: applyDpPercent(item.jawab, dpPercent) })),
+    }))
     .filter((group) => group.items.length > 0);
   const items = groups.flatMap((group) => group.items);
 

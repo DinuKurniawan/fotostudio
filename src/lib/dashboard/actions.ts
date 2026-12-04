@@ -476,6 +476,7 @@ export async function createCategory(formData: FormData) {
   revalidatePath("/portofolio");
   revalidatePath("/layanan");
   revalidatePath("/");
+  revalidatePath("/", "layout");
   return created.slug;
 }
 
@@ -517,6 +518,7 @@ export async function updateCategory(formData: FormData) {
   revalidatePath(`/portofolio/${current.slug}`);
   revalidatePath("/layanan");
   revalidatePath("/");
+  revalidatePath("/", "layout");
 }
 
 /** Swaps urutan with the neighbour; order is controlled here, not typed in. */
@@ -542,6 +544,7 @@ export async function moveCategory(formData: FormData) {
   revalidatePath(`/portofolio/${slug}`);
   revalidatePath("/layanan");
   revalidatePath("/");
+  revalidatePath("/", "layout");
 }
 
 /* ------------------------------------------------------------------ */
@@ -947,9 +950,12 @@ function parsePackageForm(formData: FormData) {
   if (data.hargaCoret !== null && data.hargaCoret <= data.harga) {
     throw new Error("Harga coret harus lebih besar dari harga.");
   }
+  if (data.hargaCoret !== null && !data.promoBerakhir) {
+    throw new Error("Tanggal promo wajib diisi bila harga coret diisi.");
+  }
 
   let promoBerakhir: Date | null = null;
-  if (data.promoBerakhir) {
+  if (data.hargaCoret !== null) {
     promoBerakhir = new Date(`${data.promoBerakhir}T23:59:59+07:00`);
     if (Number.isNaN(promoBerakhir.getTime())) throw new Error("Tanggal promo tidak valid.");
   }

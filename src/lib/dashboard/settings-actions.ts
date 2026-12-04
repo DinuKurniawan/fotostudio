@@ -85,9 +85,11 @@ export async function savePaymentSettingsAction(formData: FormData) {
   });
   await savePaymentSettings(data);
   await writeLog(user, "Perbarui pengaturan pembayaran", "SiteSetting", "settings.payment");
+  updateTag("public-content");
   revalidatePath("/dashboard/settings");
   revalidatePath("/dashboard/payments");
   revalidatePath("/booking");
+  revalidatePath("/", "layout");
 }
 
 export async function saveBookingSettingsAction(formData: FormData) {

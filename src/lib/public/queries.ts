@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { CATEGORIES, CATEGORY_SLUG_RE, type Category } from "@/lib/categories";
 import { listAddOns, listPackages } from "@/lib/packages-store";
 import { STUDIO_KEY, parseStudioData, type StudioData } from "@/lib/studio";
-import type { AddOn, Package } from "@/lib/packages";
+import { activePromoUntil, type AddOn, type Package } from "@/lib/packages";
 import type { Photo } from "@/lib/photos";
 import type { Block, Post } from "@/lib/posts";
 import type { Job } from "@/lib/jobs";
@@ -88,13 +88,20 @@ export async function getPublicCategories(): Promise<PublicCategory[]> {
   ].sort((a, b) => a.urutan - b.urutan || a.slug.localeCompare(b.slug));
 }
 
-/** Price catalog for /layanan, the home teaser and category pages. */
+/** Price catalog for /layanan, the home teaser and category pages. Expired or
+ *  undated promos are cleared here so every public surface agrees on what is
+ *  still on sale; the dashboard keeps the raw values for editing. */
 export async function getPublicPackages(): Promise<Package[]> {
   "use cache";
   cacheLife("minutes");
   cacheTag(TAG);
 
-  return listPackages();
+  const now = Date.now();
+  return (await listPackages()).map((pkg) =>
+    activePromoUntil(pkg, now)
+      ? pkg
+      : { ...pkg, hargaCoret: null, promoBerakhir: null },
+  );
 }
 
 export async function getPublicAddOns(): Promise<AddOn[]> {

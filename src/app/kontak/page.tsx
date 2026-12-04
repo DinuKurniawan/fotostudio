@@ -8,6 +8,8 @@ import { ContactForm } from "@/components/public/contact-form";
 import { MapEmbed } from "@/components/public/map-embed";
 import { ArrowRight } from "@/components/public/icons";
 import { getPublicFaq, getPublicSiteProfile } from "@/lib/content-store";
+import { getPublicDpPercent } from "@/lib/settings-store";
+import { applyDpPercent } from "@/lib/payment-copy";
 import { siteConfig } from "@/lib/site-config";
 
 export const metadata: Metadata = {
@@ -23,8 +25,15 @@ export const metadata: Metadata = {
 };
 
 export default async function ContactPage() {
-  const [profile, faq] = await Promise.all([getPublicSiteProfile(), getPublicFaq()]);
-  const faqItems = faq.flatMap((group) => group.items).filter((item) => item.tampil);
+  const [profile, faq, dpPercent] = await Promise.all([
+    getPublicSiteProfile(),
+    getPublicFaq(),
+    getPublicDpPercent(),
+  ]);
+  const faqItems = faq
+    .flatMap((group) => group.items)
+    .filter((item) => item.tampil)
+    .map((item) => ({ ...item, jawab: applyDpPercent(item.jawab, dpPercent) }));
   const preferred = ["cara-pesan", "aturan-reschedule", "parkir"]
     .map((id) => faqItems.find((item) => item.id === id))
     .filter((item): item is (typeof faqItems)[number] => Boolean(item));

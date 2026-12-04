@@ -399,7 +399,7 @@ function PackageDialog({
                 className={inputClass}
               />
               <span className="text-[12px] text-(--dash-text-tertiary)">
-                Harus lebih besar dari harga. Kosongkan bila tidak ada promo.
+                Harus lebih besar dari harga. Tanggal promo wajib diisi bila kolom ini diisi.
               </span>
             </label>
 
@@ -411,6 +411,9 @@ function PackageDialog({
                 defaultValue={row?.promoBerakhir ?? ""}
                 className={inputClass}
               />
+              <span className="text-[12px] text-(--dash-text-tertiary)">
+                Promo berhenti tampil di situs setelah tanggal ini lewat.
+              </span>
             </label>
 
             <label className="flex flex-col gap-1.5">

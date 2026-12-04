@@ -46,6 +46,19 @@ export function formatCetak(items: PrintItem[]): string {
   return items.map((item) => `${item.ukuran} × ${item.jumlah}`).join(", ");
 }
 
+/** ISO end date when the promo is still valid. A discount without an end date
+ *  is treated as inactive so the public site never advertises an open-ended
+ *  "promo"; an expired date is hidden by the same rule. Callers pass a clock
+ *  from a cached scope so prerendering stays deterministic. */
+export function activePromoUntil(
+  pkg: Pick<Package, "hargaCoret" | "promoBerakhir">,
+  now: number,
+): string | null {
+  if (pkg.hargaCoret === null || !pkg.promoBerakhir) return null;
+  const end = Date.parse(pkg.promoBerakhir);
+  return Number.isFinite(end) && end > now ? pkg.promoBerakhir : null;
+}
+
 /** Facilility list sorted present-first, so ✓ rows always lead. */
 export function sortedFacilities(facilities: Facility[]): Facility[] {
   return [...facilities].sort((a, b) => Number(b.ada) - Number(a.ada));

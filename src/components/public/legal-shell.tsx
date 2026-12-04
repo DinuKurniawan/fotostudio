@@ -68,9 +68,8 @@ export function LegalShell({ doc }: { doc: LegalDoc }) {
               role="note"
               className="mb-10 border-l-2 border-(--pub-copper-500) bg-(--pub-sand-100) px-5 py-4 text-sm leading-[1.65] text-(--pub-text-on-light-muted)"
             >
-              Dokumen ini adalah draf. Angka dalam tanda kurung siku, misalnya{" "}
-              <code className="rounded bg-white px-1 py-0.5 text-[13px]">[30]</code>, masih perlu
-              diputuskan pemilik studio, dan seluruh teks perlu ditinjau ahli hukum sebelum rilis.
+              Dokumen ini adalah draf. Angka dalam tanda kurung siku masih perlu diputuskan
+              pemilik studio, dan seluruh teks perlu ditinjau ahli hukum sebelum rilis.
             </aside>
 
             <div className="max-w-[70ch] text-[15px] leading-[1.75] text-(--pub-text-on-light-muted)">

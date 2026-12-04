@@ -50,6 +50,19 @@ export function getPaymentSettings(): Promise<PaymentSettings> {
   return readSetting(settingsKeys.payment, paymentSettingsSchema, DEFAULT_PAYMENT_SETTINGS);
 }
 
+/** DP percentage quoted in public copy; cached so static pages can read it. */
+export async function getPublicDpPercent(): Promise<number> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(PUBLIC_TAG);
+  const payment = await readSetting(
+    settingsKeys.payment,
+    paymentSettingsSchema,
+    DEFAULT_PAYMENT_SETTINGS,
+  );
+  return payment.dpPercent;
+}
+
 export function savePaymentSettings(value: PaymentSettings): Promise<void> {
   return writeSetting(settingsKeys.payment, value);
 }

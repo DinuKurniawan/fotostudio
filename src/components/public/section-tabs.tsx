@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type Tab = { slug: string; name: string };
+type Tab = { slug: string; name: string; tab?: string };
 
 /** Sticky anchor nav with scroll-spy. Links work without JS; the active
  *  underline is the only thing JS adds. */
@@ -49,7 +49,7 @@ export function SectionTabs({ categories }: { categories: Tab[] }) {
                     : "border-transparent text-(--pub-text-on-light-muted) hover:text-(--pub-ink-900)"
                 }`}
               >
-                {category.name}
+                {category.tab?.trim() || category.name}
               </a>
             </li>
           );

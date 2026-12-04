@@ -4,6 +4,7 @@ import { requireScope } from "@/lib/dashboard/queries";
 import { PageHeader } from "@/components/dashboard/ui";
 import { IconChevronLeft } from "@/components/dashboard/icons";
 import { listPackages } from "@/lib/packages-store";
+import { getPaymentSettings } from "@/lib/settings-store";
 import { NewBookingForm } from "./new-form";
 
 export const instant = false;
@@ -21,6 +22,7 @@ export default async function NewBookingPage() {
     kategori: pkg.kategori,
     harga: pkg.harga,
   }));
+  const payment = await getPaymentSettings();
 
   return (
     <div className="flex flex-col gap-5">
@@ -42,7 +44,7 @@ export default async function NewBookingPage() {
           </Link>
         }
       />
-      <NewBookingForm clients={clients} packages={packages} />
+      <NewBookingForm clients={clients} packages={packages} dpPercent={payment.dpPercent} />
     </div>
   );
 }

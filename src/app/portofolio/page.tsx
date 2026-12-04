@@ -111,15 +111,15 @@ async function PortfolioResults({
    *  not already choose a filter, so shared links stay authoritative. */
   const remembered =
     slug === undefined ? (await cookies()).get(PORTFOLIO_CATEGORY_COOKIE)?.value : undefined;
-  const active = categories.some((category) => category.slug === (slug ?? remembered))
+  const tabs = categories.filter((category) => category.tampil);
+  const active = tabs.some((category) => category.slug === (slug ?? remembered))
     ? (slug ?? remembered ?? undefined)
     : undefined;
   const filtered = active ? photos.filter((photo) => photo.kategori === active) : photos;
   const total = filtered.length;
   const label = active
-    ? categories.find((item) => item.slug === active)?.name ?? "Semua kategori"
+    ? tabs.find((item) => item.slug === active)?.name ?? "Semua kategori"
     : "Semua kategori";
-  const tabs = categories.filter((category) => category.tampil);
 
   return (
     <>

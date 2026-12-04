@@ -24,7 +24,9 @@ export async function generateMetadata({
   params: Promise<Params>;
 }): Promise<Metadata> {
   const { kategori } = await params;
-  const category = (await getPublicCategories()).find((item) => item.slug === kategori);
+  const category = (await getPublicCategories()).find(
+    (item) => item.slug === kategori && item.tampil,
+  );
   if (!category) return {};
 
   const photos = (await getPublicPhotos()).filter((photo) => photo.kategori === category.slug);
@@ -49,7 +51,9 @@ export async function generateMetadata({
 
 export default async function CategoryPage({ params }: { params: Promise<Params> }) {
   const { kategori } = await params;
-  const category = (await getPublicCategories()).find((item) => item.slug === kategori);
+  const category = (await getPublicCategories()).find(
+    (item) => item.slug === kategori && item.tampil,
+  );
   if (!category) notFound();
 
   const photos = (await getPublicPhotos()).filter((photo) => photo.kategori === category.slug);

@@ -72,8 +72,14 @@ async function BookingBody({ searchParams }: { searchParams: Promise<Search> }) 
     getPaymentSettings(),
     getBookingSettings(),
   ]);
-  const paket = params.paket && packages.some((pkg) => pkg.id === params.paket) ? params.paket : undefined;
-  const layanan = categories.some((category) => category.slug === params.layanan)
+  const visibleCategories = categories.filter((category) => category.tampil);
+  const visibleSlugs = new Set(visibleCategories.map((category) => category.slug));
+  const visiblePackages = packages.filter((pkg) => visibleSlugs.has(pkg.kategori));
+  const paket =
+    params.paket && visiblePackages.some((pkg) => pkg.id === params.paket)
+      ? params.paket
+      : undefined;
+  const layanan = visibleCategories.some((category) => category.slug === params.layanan)
     ? params.layanan
     : undefined;
   const ruang: RoomId | undefined = params.ruang && isRoomId(params.ruang) ? params.ruang : undefined;
@@ -82,9 +88,12 @@ async function BookingBody({ searchParams }: { searchParams: Promise<Search> }) 
     <div className="mx-auto w-full max-w-[1200px] px-6 py-12 md:px-10 md:py-16">
       <BookingIntro />
       <BookingWizard
-        packages={packages}
+        packages={visiblePackages}
         addons={addons}
-        categories={categories.map((category) => ({ slug: category.slug, name: category.name }))}
+        categories={visibleCategories.map((category) => ({
+          slug: category.slug,
+          name: category.name,
+        }))}
         dpPercent={payment.dpPercent}
         maxPeople={bookingPolicy.maxPeople}
         holdMinutes={bookingPolicy.holdMinutes}

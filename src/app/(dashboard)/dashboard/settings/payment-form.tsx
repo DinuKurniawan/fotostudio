@@ -12,7 +12,7 @@ export function PaymentForm({ initial }: { initial: PaymentSettings }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
           label="DP (%)"
-          hint="Dipakai di wizard booking, pesan WhatsApp, dan booking manual."
+          hint="Dipakai di wizard booking, halaman layanan, FAQ, Syarat & Ketentuan, dan booking manual."
         >
           <input
             type="number"

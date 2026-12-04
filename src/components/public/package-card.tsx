@@ -41,7 +41,7 @@ export function PackageCard({ pkg }: { pkg: Package }) {
         <span className="font-display text-[32px] leading-none text-(--pub-text-on-light)">
           {formatRupiah(pkg.harga)}
         </span>
-        {pkg.hargaCoret !== null ? (
+        {promo && pkg.hargaCoret !== null ? (
           <s className="text-sm text-(--pub-text-on-light-muted)">
             <span className="sr-only">Harga normal </span>
             {formatRupiah(pkg.hargaCoret)}
@@ -49,7 +49,7 @@ export function PackageCard({ pkg }: { pkg: Package }) {
         ) : null}
       </p>
 
-      {pkg.promoBerakhir ? (
+      {promo && pkg.promoBerakhir ? (
         <div className="mt-2">
           <PromoCountdown until={pkg.promoBerakhir} />
         </div>
