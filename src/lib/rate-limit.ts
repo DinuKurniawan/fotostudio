@@ -42,9 +42,14 @@ export async function rateLimit(
  *  ponytail: without either header the caller cannot be identified; give it its
  *  own bucket so one anonymous client cannot lock out everyone else. Harden
  *  with a trusted proxy header or an account-based limit if that is not enough. */
-export function clientKey(request: Request): string {
-  const realIp = request.headers.get("x-real-ip")?.trim();
+export function clientKeyFromHeaders(headerList: { get(name: string): string | null }): string {
+  const realIp = headerList.get("x-real-ip")?.trim();
   if (realIp) return realIp;
-  const forwarded = request.headers.get("x-forwarded-for");
+  const forwarded = headerList.get("x-forwarded-for");
   return forwarded?.split(",").at(-1)?.trim() || `anon:${crypto.randomUUID()}`;
+}
+
+/** Same policy for API routes, which receive a Request instead of `headers()`. */
+export function clientKey(request: Request): string {
+  return clientKeyFromHeaders(request.headers);
 }

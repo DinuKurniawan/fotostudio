@@ -12,6 +12,7 @@ import {
 import {
   getBookingSettings,
   getIntegrationSettings,
+  getLoginHistory,
   getNotificationPreferences,
   getPaymentSettings,
   getManageSeoSettings,
@@ -137,11 +138,12 @@ async function bookingSection() {
 }
 
 async function securitySection(userId: string) {
-  const [security, devices, currentSid, headerList] = await Promise.all([
+  const [security, devices, currentSid, headerList, loginHistory] = await Promise.all([
     getSecuritySettings(userId),
     listDevices(userId),
     getSessionId(),
     headers(),
+    getLoginHistory(userId),
   ]);
   return (
     <SecuritySection
@@ -150,6 +152,7 @@ async function securitySection(userId: string) {
       currentSid={currentSid}
       currentUserAgent={headerList.get("user-agent") ?? ""}
       devices={devices}
+      loginHistory={loginHistory}
     />
   );
 }

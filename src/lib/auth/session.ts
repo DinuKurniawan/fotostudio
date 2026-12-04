@@ -8,6 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { signSessionToken, verifySessionToken } from "@/lib/auth/jwt";
 import { SESSION_COOKIE, SESSION_TTL_MS } from "@/lib/auth/policy";
 import { addDevice, getSessionEpoch, verifyDevice } from "@/lib/settings-store";
+import { describeDevice } from "@/lib/auth/device";
+import { notifyStudio } from "@/lib/notify";
 import type { DeviceSession } from "@/lib/settings";
 import type { UserRole } from "@/generated/prisma/enums";
 
@@ -39,19 +41,34 @@ export async function createSession(
   userId: string,
   role: UserRole,
   epoch: number,
-  options: { sid?: string } = {},
+  options: { sid?: string; remember?: boolean } = {},
 ): Promise<void> {
+  const remember = options.remember !== false;
   const sid = options.sid ?? randomBytes(16).toString("hex");
-  if (!options.sid) await addDevice(userId, await requestDevice(sid));
-  const token = await signSessionToken(userId, role, epoch, sid);
+  let isNewDevice = false;
+  let device: DeviceSession | undefined;
+  if (!options.sid) {
+    device = await requestDevice(sid);
+    isNewDevice = await addDevice(userId, device);
+  }
+  const token = await signSessionToken(userId, role, epoch, sid, remember ? "7d" : "12h");
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    expires: new Date(Date.now() + SESSION_TTL_MS),
+    // Session cookie without "Ingat saya": it ends when the browser closes.
+    ...(remember ? { expires: new Date(Date.now() + SESSION_TTL_MS) } : {}),
   });
+
+  // Best-effort security alert. The device list already stores the same IP/UA.
+  if (isNewDevice && device) {
+    const client = describeDevice(device.userAgent);
+    await notifyStudio(
+      `Login baru ke dashboard: ${client.browser} di ${client.os}${device.ip ? `, IP ${device.ip}` : ""}.`,
+    );
+  }
 }
 
 export async function destroySession(): Promise<void> {
@@ -87,7 +104,12 @@ export const getSessionId = cache(async (): Promise<string | null> => {
 
 export async function requireUser(): Promise<SessionUser> {
   const user = await getSessionUser();
-  if (!user) redirect("/login");
+  if (!user) {
+    // The proxy records the blocked URL so a login can return to the deep link.
+    const headerList = await headers();
+    const target = headerList.get("x-pathname");
+    redirect(target ? `/login?next=${encodeURIComponent(target)}` : "/login");
+  }
   return user;
 }
 

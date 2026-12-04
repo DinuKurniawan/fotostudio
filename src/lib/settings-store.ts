@@ -12,6 +12,7 @@ import {
   bookingSettingsSchema,
   deviceListSchema,
   integrationSettingsSchema,
+  loginHistorySchema,
   notificationPreferencesSchema,
   paymentSettingsSchema,
   securitySettingsSchema,
@@ -20,6 +21,7 @@ import {
   type BookingSettings,
   type DeviceSession,
   type IntegrationSettings,
+  type LoginEvent,
   type NotificationPreferences,
   type PaymentSettings,
   type SecuritySettings,
@@ -170,12 +172,28 @@ export async function listDevices(userId: string): Promise<DeviceSession[]> {
   return readSetting(settingsKeys.devices(userId), deviceListSchema, []);
 }
 
-export async function addDevice(userId: string, device: DeviceSession): Promise<void> {
+/** Returns true when this browser (IP + user agent) was not seen before. */
+export async function addDevice(userId: string, device: DeviceSession): Promise<boolean> {
   const cutoff = Date.now() - SESSION_TTL_MS;
-  const current = (await listDevices(userId)).filter(
+  const devices = await listDevices(userId);
+  const known = devices.some(
+    (entry) => entry.ip === device.ip && entry.userAgent === device.userAgent,
+  );
+  const current = devices.filter(
     (entry) => entry.id !== device.id && Date.parse(entry.lastSeenAt) > cutoff,
   );
   await writeSetting(settingsKeys.devices(userId), [...current, device].slice(-20));
+  return !known;
+}
+
+/** Recent login attempts (success and failure) for the security settings page. */
+export async function getLoginHistory(userId: string): Promise<LoginEvent[]> {
+  return readSetting(settingsKeys.loginHistory(userId), loginHistorySchema, []);
+}
+
+export async function recordLoginEvent(userId: string, event: LoginEvent): Promise<void> {
+  const current = await getLoginHistory(userId);
+  await writeSetting(settingsKeys.loginHistory(userId), [event, ...current].slice(0, 10));
 }
 
 /** False when the token's device row was revoked; also refreshes last-seen at

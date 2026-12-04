@@ -26,13 +26,14 @@ export async function signSessionToken(
   role: UserRole,
   epoch = 0,
   sid?: string,
+  ttl = "7d",
 ): Promise<string> {
   return new SignJWT({ role, epoch, ...(sid ? { sid } : {}) })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(userId)
     .setIssuer(ISSUER)
     .setIssuedAt()
-    .setExpirationTime("7d")
+    .setExpirationTime(ttl)
     .sign(getSecret());
 }
 

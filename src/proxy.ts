@@ -10,14 +10,18 @@ const SESSION_COOKIE = "lc_session";
 // handled by that DB re-check (a redirect from /login back to /dashboard here
 // would loop, since the signature still looks valid).
 export async function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
   const claims = await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
 
   if (pathname.startsWith("/dashboard") && !claims) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    const target = new URL("/login", request.url);
+    target.searchParams.set("next", `${pathname}${search}`);
+    return NextResponse.redirect(target);
   }
 
-  return NextResponse.next();
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-pathname", `${pathname}${search}`);
+  return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
 export const config = {

@@ -13,7 +13,7 @@ import {
   SESSION_TTL_MS,
 } from "@/lib/auth/policy";
 import { describeDevice } from "@/lib/auth/device";
-import type { DeviceSession } from "@/lib/settings";
+import type { DeviceSession, LoginEvent } from "@/lib/settings";
 import {
   beginTotpSetupAction,
   cancelTotpSetupAction,
@@ -49,12 +49,14 @@ export function SecuritySection({
   currentSid,
   currentUserAgent,
   devices,
+  loginHistory,
 }: {
   totpEnabled: boolean;
   recoveryLeft: number;
   currentSid: string | null;
   currentUserAgent: string;
   devices: DeviceSession[];
+  loginHistory: LoginEvent[];
 }) {
   const router = useRouter();
   const [revokingAll, setRevokingAll] = useState(false);
@@ -193,7 +195,8 @@ export function SecuritySection({
           <div>
             <h3 className="text-[16px] font-semibold text-(--dash-ink)">Sesi & perangkat</h3>
             <p className="mt-1 text-[13px] leading-5 text-(--dash-text-secondary)">
-              Sesi berlaku {SESSION_DAYS} hari. Keluarkan perangkat yang tidak kamu kenali.
+              Sesi &ldquo;Ingat saya&rdquo; berlaku {SESSION_DAYS} hari; tanpa itu, sesi berakhir saat browser
+              ditutup. Keluarkan perangkat yang tidak kamu kenali.
             </p>
           </div>
           {others.length > 0 ? (
@@ -242,6 +245,41 @@ export function SecuritySection({
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="flex flex-col gap-3 border-t border-(--dash-border) pt-6">
+        <div>
+          <h3 className="text-[16px] font-semibold text-(--dash-ink)">Riwayat masuk</h3>
+          <p className="mt-1 text-[13px] leading-5 text-(--dash-text-secondary)">
+            Sepuluh percobaan terakhir untuk akun ini, berhasil maupun gagal.
+          </p>
+        </div>
+        {loginHistory.length > 0 ? (
+          <ul className="divide-y divide-(--dash-border) rounded-(--dash-radius-inner) border border-(--dash-border)">
+            {loginHistory.map((entry, index) => (
+              <li
+                key={`${entry.at}-${index}`}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-(--dash-ink)">
+                    {describeDevice(entry.userAgent).browser} ·{" "}
+                    {describeDevice(entry.userAgent).os}
+                  </p>
+                  <p className="mt-0.5 text-[12px] text-(--dash-text-tertiary)">
+                    {entry.ip ? `${entry.ip} · ` : ""}
+                    {when(entry.at)}
+                  </p>
+                </div>
+                <Badge tone={entry.ok ? "success" : "danger"}>
+                  {entry.ok ? "Berhasil" : "Gagal"}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[13px] text-(--dash-text-tertiary)">Belum ada riwayat masuk.</p>
+        )}
       </section>
 
       <section className="flex flex-col gap-3 border-t border-(--dash-border) pt-6">
@@ -321,9 +359,10 @@ export function SecuritySection({
       <section className="rounded-(--dash-radius-inner) bg-(--dash-surface-muted) px-4 py-3">
         <p className="text-[13px] font-medium text-(--dash-ink)">Kebijakan login</p>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-[12px] leading-5 text-(--dash-text-secondary)">
-          <li>Captcha aritmetika muncul setelah {LOGIN_CAPTCHA_AFTER} percobaan gagal.</li>
+          <li>Verifikasi keamanan muncul setelah {LOGIN_CAPTCHA_AFTER} percobaan gagal.</li>
           <li>Akun terkunci {LOCK_MINUTES} menit setelah {LOGIN_MAX_FAILURES} percobaan gagal.</li>
           <li>Pesan login tidak membedakan email tidak dikenal dan kata sandi salah.</li>
+          <li>Login dari perangkat baru dikirim ke admin studio.</li>
         </ul>
       </section>
 

@@ -13,6 +13,7 @@ export const settingsKeys = {
   sessionEpoch: (userId: string) => `settings.session-epoch.${userId}`,
   security: (userId: string) => `settings.security.${userId}`,
   devices: (userId: string) => `settings.devices.${userId}`,
+  loginHistory: (userId: string) => `settings.login-history.${userId}`,
 } as const;
 
 export const paymentSettingsSchema = z.object({
@@ -109,6 +110,17 @@ export const deviceSessionSchema = z.object({
 export type DeviceSession = z.infer<typeof deviceSessionSchema>;
 
 export const deviceListSchema = z.array(deviceSessionSchema).max(20);
+
+export const loginEventSchema = z.object({
+  at: z.string().max(40),
+  ip: z.string().max(64).default(""),
+  userAgent: z.string().max(400).default(""),
+  ok: z.boolean(),
+});
+
+export type LoginEvent = z.infer<typeof loginEventSchema>;
+
+export const loginHistorySchema = z.array(loginEventSchema).max(10);
 
 export const integrationSettingsSchema = z.object({
   calendarToken: z.string().trim().max(128).default(""),
