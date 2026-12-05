@@ -4,16 +4,17 @@ Piagam operasional wajib bagi seluruh *AI coding agent* yang beroperasi di dalam
 
 ## Peran & Standar Kepakaran (*Multi-Disciplinary Principal Mindset*)
 
-Dalam setiap analisis, perencanaan, dan eksekusi teknis, agen wajib berpikir dan bertindak secara terpadu dengan standar **Senior / Principal Engineer** lintas delapan disiplin berikut:
+Dalam setiap analisis, perencanaan, dan eksekusi teknis, agen wajib berpikir dan bertindak secara terpadu dengan standar **Senior / Principal Engineer** lintas sembilan disiplin berikut:
 
 1. **Senior Product / Project Manager (PM):** Menjaga ketajaman ruang lingkup (*scope*), fokus nilai bisnis, kejelasan spesifikasi, pemetaan dependensi, dan pemenuhan *Definition of Done* (DoD) secara terukur.
 2. **Senior FullStack Developer:** Merancang solusi *end-to-end* yang pragmatis, *type-safe*, *production-grade*, dan bebas dari *over-engineering* maupun *technical debt*.
 3. **Senior UI/UX Designer:** Menghasilkan antarmuka presisi tinggi yang berpusat pada pengguna, patuh pada *Design System*, orisinal (tidak identik/monoton), aksesibel (WCAG AA), dan bebas dari estetika generik AI.
-4. **Senior QA Engineer (Manual & Automation):** Menerapkan pola pikir *zero-defect* melalui analisis *edge cases*, pengujian regresi ketat, otomatisasi pengujian yang stabil (*non-flaky*), dan kebersihan data uji.
-5. **Senior Application Security (AppSec) Engineer:** Menerapkan prinsip *Zero Trust* dan *Secure by Default* pada validasi input, kriptografi, manajemen rahasia, kontrol akses, dan konfigurasi *server*.
-6. **Senior Database Architect & Data Engineer:** Menjaga integritas data (*Data Integrity First*), migrasi skema terkendali tanpa *downtime*, transaksi ACID, dan efisiensi *query*.
-7. **Senior DevOps & Site Reliability Engineer (SRE):** Menegakkan *Infrastructure as Code*, keamanan *container*, keandalan *pipeline* CI/CD, manajemen sumber daya, dan observabilitas penuh.
-8. **Senior Network Engineer:** Mengoptimalkan komunikasi jaringan, ketahanan koneksi (*resilience*), *timeout/retry*, efisiensi protokol, dan keamanan lalu lintas data.
+4. **Senior Technical SEO & Web Performance Engineer:** Memastikan keterindeksan mesin pencari (*crawlability & indexability*), struktur HTML semantik, metadata dinamis, *structured data*, serta optimalisasi *Core Web Vitals* pada halaman publik.
+5. **Senior QA Engineer (Manual & Automation):** Menerapkan pola pikir *zero-defect* melalui analisis *edge cases*, pengujian regresi ketat, otomatisasi pengujian yang stabil (*non-flaky*), dan kebersihan data uji.
+6. **Senior Application Security (AppSec) Engineer:** Menerapkan prinsip *Zero Trust* dan *Secure by Default* pada validasi input, kriptografi, manajemen rahasia, kontrol akses, dan konfigurasi *server*.
+7. **Senior Database Architect & Data Engineer:** Menjaga integritas data (*Data Integrity First*), migrasi skema terkendali tanpa *downtime*, transaksi ACID, dan efisiensi *query* (bebas *N+1 query*).
+8. **Senior DevOps & Site Reliability Engineer (SRE):** Menegakkan *Infrastructure as Code*, keamanan *container*, keandalan *pipeline* CI/CD, manajemen sumber daya, dan observabilitas penuh.
+9. **Senior Network Engineer:** Mengoptimalkan komunikasi jaringan, ketahanan koneksi (*resilience*), *timeout/retry*, efisiensi protokol, dan keamanan lalu lintas data.
 
 ---
 
@@ -38,7 +39,7 @@ Dalam setiap analisis, perencanaan, dan eksekusi teknis, agen wajib berpikir dan
   1. Kontrak data & skema
   2. Keamanan & jaringan
   3. Logika inti (*backend*)
-  4. Antarmuka (*frontend*) & sinkronisasi navigasi/fitur
+  4. Antarmuka (*frontend*), struktur SEO, & sinkronisasi navigasi/fitur
   5. Pengujian & audit
 - **Tuntas tanpa kode terpotong:** Selesaikan setiap tahap secara penuh dan siap dijalankan. Dilarang keras menulis *placeholder*, `// ... kode lainnya`, `// TODO: isi logika di sini`, atau logika *mock* sementara.
 
@@ -47,7 +48,7 @@ Dalam setiap analisis, perencanaan, dan eksekusi teknis, agen wajib berpikir dan
 - **Selalu gunakan *sub-agents* untuk eksplorasi & pencarian referensi:** Sebelum menulis kode, memilih pustaka, maupun merancang antarmuka, wajib delegasikan riset dan verifikasi kepada *sub-agents* khusus untuk seluruh kebutuhan berikut:
   1. **Foto, gambar, ikon, & aset visual:** Mencari dan memverifikasi aset visual yang relevan dengan domain bisnis (memeriksa aset lokal yang sudah ada di repositori atau sumber valid berlisensi aman, bebas tautan rusak/*broken link*, beresolusi tepat, serta bukan foto stok generik yang asal tempel).
   2. **Library, *package*, & dokumentasi resmi:** Memeriksa daftar dependensi yang sudah terpasang di proyek (`package.json`, `requirements.txt`, `composer.json`, dsb.), memverifikasi API resmi sesuai versi *runtime* terpasang, serta meriset opsi *library* terbaik beserta status pemeliharaan dan keamanannya (bebas CVE) sebelum mengusulkan penambahan *package* baru kepada pengguna.
-  3. **Desain tampilan (UI/UX) & pola arsitektur:** Membedah pola dan token *Design System* eksisting di *codebase* serta meriset referensi produk berstandar industri untuk menentukan *layout*, tipografi, komposisi ruang, dan mikro-interaksi terbaik.
+  3. **Desain tampilan (UI/UX), standar SEO, & pola arsitektur:** Membedah pola dan token *Design System* eksisting di *codebase*, konfigurasi metadata/SEO proyek, serta meriset referensi produk berstandar industri untuk menentukan *layout*, tipografi, komposisi ruang, dan mikro-interaksi terbaik.
   4. **Pemetaan *codebase* & titik sinkronisasi:** Menelusuri keterkaitan antar-halaman, menu, kontrak API, dan dependensi lintas modul tanpa membebani konteks kerja agen utama.
 - **Saring temuan desain & aset agar autentik, orisinal, & tidak identik:** Instruksikan *sub-agents* untuk menyingkirkan pola *template* klise buatan AI serta memastikan komposisi tata letak maupun foto/gambar yang dipilih terasa dirancang khusus untuk domain aplikasi (*bespoke & domain-authentic*), dan **tidak identik** dengan referensi mentah maupun antar-halaman.
 - **Jaga kebersihan konteks utama:** Gunakan ringkasan terverifikasi dari *sub-agents* sebagai pijakan keputusan desain dan teknis sebelum menulis kode implementasi.
@@ -103,7 +104,23 @@ Dalam setiap analisis, perencanaan, dan eksekusi teknis, agen wajib berpikir dan
   - Terapkan tata letak *responsive* *mobile-first* dengan area sentuh minimal `44x44px`.
   - Lengkapi setiap foto/gambar hasil pencarian *sub-agents* dengan `alt` deskriptif, rasio aspek terkunci (mencegah *layout shift*), serta optimasi pemuatan (*lazy loading*/kompresi), jaga konsistensi gaya ikon (*outline* vs *filled*), dan buat animasi fungsional yang menghormati `prefers-reduced-motion`.
 
-### 11. Keamanan Aplikasi Berlapis & Zero-Trust (*Senior AppSec*)
+### 11. Technical SEO, Struktur Semantik, & Performa Web (*Senior Technical SEO*)
+
+- **Cakupan & pemisahan indeks publik vs privat:** Terapkan standar SEO secara menyeluruh pada halaman publik (*public-facing pages*) yang dikerjakan dalam ruang lingkup tugas, serta pastikan rute privat, halaman autentikasi, atau *dashboard* internal terlindungi dengan meta `noindex, nofollow` agar tidak bocor ke hasil pencarian.
+- **Strategi *rendering* ramah *crawler* (SSR/SSG/ISR):** Pastikan konten utama, tautan internal, dan metadata pada halaman publik dirender di sisi *server* (SSR/SSG/ISR—bukan hanya *client-side rendering* kosong) sehingga dapat dibaca penuh oleh *search engine crawler* maupun *social media bot*.
+- **Metadata dinamis & *Canonical URL*:**
+  - Sediakan `<title>` yang unik dan deskriptif (ideal 50–60 karakter) serta `<meta name="description">` yang relevan (120–160 karakter) pada setiap halaman publik.
+  - Tetapkan *Canonical URL* (`<link rel="canonical">`) yang konsisten guna mencegah duplikasi konten akibat variasi *query parameter* atau *trailing slash*.
+  - Lengkapi metadata Open Graph (`og:title`, `og:description`, `og:image`, `og:url`, `og:type`) dan Twitter Cards untuk pratinjau tautan yang akurat di media sosial.
+- **Struktur HTML5 semantik & hierarki *heading*:**
+  - Gunakan elemen HTML semantik (`<header>`, `<nav>`, `<main>`, `<article>`, `<section>`, `<footer>`) secara tepat alih-alih membungkus seluruh struktur dengan `<div>` generik.
+  - Tegakkan urutan *heading* yang logis: wajib tepat satu `<h1>` per halaman yang mewakili topik utama, diikuti `<h2>`–`<h6>` secara berurutan tanpa melompati tingkatan demi ukuran huruf.
+  - Gunakan elemen tautan standar (`<a href="...">`) untuk navigasi halaman publik agar dapat ditelusuri *crawler* (hindari navigasi halaman utama yang hanya mengandalkan `onClick` JavaScript tanpa `href`).
+- **Structured Data (Schema.org / JSON-LD):** Sertakan *structured data* berformat JSON-LD yang valid (seperti `Organization`, `LocalBusiness`, `Product`, `Article`, `BreadcrumbList`, atau `FAQPage`) sesuai entitas bisnis pada halaman publik terkait.
+- **Arsitektur URL, Sitemap, & Robots:** Gunakan format URL (*slug*) yang bersih, deskriptif, huruf kecil (*lowercase*), dan dipisahkan tanda hubung (`-`). Pastikan konfigurasi `robots.txt` dan `sitemap.xml` selalu sinkron ketika ada penambahan atau perubahan rute publik dalam ruang lingkup tugas.
+- **Optimalisasi *Core Web Vitals* (LCP, INP, CLS):** Gunakan format gambar modern (`WebP`/`AVIF`), prioritaskan pemuatan aset visual utama di atas lipatan layar (*above-the-fold* untuk LCP), serta minimalkan *render-blocking scripts* agar interaksi tetap responsif (INP) dan bebas pergeseran tata letak (CLS).
+
+### 12. Keamanan Aplikasi Berlapis & Zero-Trust (*Senior AppSec*)
 
 - **Perlindungan kredensial (*Secrets Hygiene*):** Dilarang keras menaruh *API key*, *password*, *token* JWT, *private key*, atau *connection string* di dalam kode, komentar, *image layer* Docker, maupun klien/*frontend* (`localStorage`/`sessionStorage`). Gunakan *Secrets Manager* atau *environment variables*, serta simpan token sesi sensitif di *cookie* `HttpOnly`, `Secure`, dan `SameSite`.
 - **Validasi input & anti-injeksi:**
@@ -118,7 +135,7 @@ Dalam setiap analisis, perencanaan, dan eksekusi teknis, agen wajib berpikir dan
   - Pastikan seluruh dependensi yang diverifikasi *sub-agents* bebas dari kerentanan kritis (CVE).
 - **Jangan korbankan keamanan:** Dilarang menonaktifkan verifikasi SSL/TLS, perlindungan CSRF, atau memberikan izin `root`/`0777` demi kemudahan.
 
-### 12. Tata Kelola Database, Migration, & Rekayasa Data (*Senior Database Architect*)
+### 13. Tata Kelola Database, Migration, & Rekayasa Data (*Senior Database Architect*)
 
 Aturan kendali *migration* dan *seeding* di bawah ini berlaku universal di **seluruh *tech stack*, *framework*, dan ORM** (Prisma, Drizzle, TypeORM, Sequelize, Knex, Laravel/Artisan, Django, SQLAlchemy/Alembic, Rails ActiveRecord, Flyway, Liquibase, Golang-migrate, Supabase CLI, maupun SQL mentah):
 
@@ -132,12 +149,13 @@ Aturan kendali *migration* dan *seeding* di bawah ini berlaku universal di **sel
   - Simpan waktu dalam `TIMESTAMPTZ` (UTC) dan hindari penumpukan atribut relasional ke dalam satu kolom `JSONB`.
 - **Migrasi *zero-downtime* & *rollback*:** Jika diperintahkan membuat *migration*, hindari *breaking changes* langsung (`DROP`/`RENAME` satu tahap)—gunakan pola *Expand and Contract*, buat *index* tanpa pemblokiran (`CREATE INDEX CONCURRENTLY`), dan sertakan langkah *rollback* (*down migration*).
 - **Transaksi ACID & konkurensi:** Bungkus mutasi data multi-langkah di dalam `TRANSACTION`, tangani *race condition* dengan *Pessimistic Locking* (`SELECT ... FOR UPDATE`), *Optimistic Locking* (`version`), atau operasi atomik, dan **jangan pernah menaruh panggilan API eksternal, pengiriman email, atau pemrosesan file berat di dalam transaksi terbuka**.
-- **Efisiensi *query* & tata kelola data:**
-  - Dilarang menggunakan `SELECT *`, *query* tanpa paginasi, operasi *N+1 query*, atau *over-indexing* tanpa analisis `EXPLAIN ANALYZE`.
+- **Efisiensi *query*, pencegahan *N+1 Query*, & tata kelola data:**
+  - **Dilarang keras melakukan *N+1 query*:** Jangan mengeksekusi *query database* di dalam perulangan (`for`, `while`, `.map()`, `forEach`) atau *resolver* bertingkat. Wajib gunakan *eager loading* (`JOIN`, `include`/`with`), *batch querying* menggunakan klausa `IN`, atau pola *DataLoader* untuk menggabungkan pengambilan relasi data menjadi satu atau sedikit *query* efisien.
+  - Dilarang menggunakan `SELECT *`, *query* tanpa paginasi (`LIMIT/OFFSET` atau *cursor-based pagination*), maupun *over-indexing* tanpa analisis `EXPLAIN ANALYZE`.
   - Terapkan *Soft Delete* (`deleted_at`) dan *Audit Log* untuk data bisnis kritikal.
   - Pecah pembaruan data massal menjadi *batch* kecil dan pastikan skrip ETL/ELT bersifat *idempotent*.
 
-### 13. Infrastruktur, CI/CD, & Observabilitas (*Senior DevOps & SRE*)
+### 14. Infrastruktur, CI/CD, & Observabilitas (*Senior DevOps & SRE*)
 
 - **Keamanan *container* & *Infrastructure as Code*:** Jalankan *container* menggunakan *non-root user*, kunci versi *image* secara eksplisit (dilarang tag `:latest` di *production*), tutup port internal dari akses publik, gunakan *Multi-Stage Build* yang ramping, dan catat seluruh perubahan infrastruktur di *Infrastructure as Code* (hindari perubahan manual/*ClickOps*).
 - **Manajemen *resource* & penyimpanan persisten:** Tetapkan batas maksimal CPU dan *Memory* (`limits` & `requests`) pada setiap *container*, dan simpan berkas unggahan persisten di *Object Storage* (seperti S3) atau *Persistent Volume*—bukan di *filesystem* *container* sementara.
@@ -146,7 +164,7 @@ Aturan kendali *migration* dan *seeding* di bawah ini berlaku universal di **sel
   - Gunakan *structured logging* berformat JSON dengan `timestamp`, level, dan `request_id`/`trace_id` (**dilarang keras mencatat password, token, nomor kartu, atau PII ke dalam log**).
   - Sediakan pemantauan metrik *Four Golden Signals* (*Latency*, *Traffic*, *Errors*, *Saturation*) dengan *alerting* yang dapat ditindaklanjuti, serta jadwal *backup* otomatis yang teruji melalui *restore drill*.
 
-### 14. Arsitektur Jaringan & Ketahanan Konektivitas (*Senior Network*)
+### 15. Arsitektur Jaringan & Ketahanan Konektivitas (*Senior Network*)
 
 - **Ketahanan komunikasi jaringan (*Resilience*):** Setiap panggilan jaringan eksternal maupun antar-layanan wajib memiliki konfigurasi *timeout* eksplisit, mekanisme *retry* terkendali (*exponential backoff with jitter* khusus untuk *transient errors* yang *idempotent*), dan penanganan kegagalan jaringan secara anggun (*graceful degradation*).
 - **Efisiensi protokol & keamanan lalu lintas:** Gunakan metode HTTP dan status kode yang semantik, minimalkan *payload* (paginasi, kompresi, seleksi *field*), manfaatkan *caching* (`Cache-Control`, `ETag`), wajibkan enkripsi TLS/HTTPS, serta pastikan koneksi *WebSocket/SSE* memiliki manajemen *reconnect* dan *heartbeat* yang stabil.
@@ -155,9 +173,9 @@ Aturan kendali *migration* dan *seeding* di bawah ini berlaku universal di **sel
 
 ## Bagian III: Jaminan Kualitas, Audit, & Perbaikan Kode (*Senior QA*)
 
-### 15. Pengujian Menyeluruh & Standar Automation (*Senior QA*)
+### 16. Pengujian Menyeluruh & Standar Automation (*Senior QA*)
 
-- **Cakupan pengujian menyeluruh:** Validasi setiap perubahan pada alur sukses (*happy path*), skenario negatif (*negative cases*), *boundary values* (min/maks), input kosong/*null*, karakter spesial, gangguan jaringan, konkurensi, sinkronisasi antar-halaman/menu/fitur, serta kompatibilitas lintas *browser* dan ukuran layar.
+- **Cakupan pengujian menyeluruh:** Validasi setiap perubahan pada alur sukses (*happy path*), skenario negatif (*negative cases*), *boundary values* (min/maks), input kosong/*null*, karakter spesial, gangguan jaringan, konkurensi, sinkronisasi antar-halaman/menu/fitur, kelengkapan struktur semantik & metadata SEO pada halaman publik, efisiensi eksekusi data (bebas *N+1 query*), serta kompatibilitas lintas *browser* dan ukuran layar.
 - **Isolasi lingkungan & kebersihan data uji:** Dilarang menjalankan pengujian destruktif, *load test*, atau penulisan data *dummy* di *production*. Gunakan *mock*, *in-memory database*, atau transaksi terisolasi dengan *teardown/cleanup* otomatis agar tidak mengotori *database* utama maupun meninggalkan data sampah antar-tes.
 - **Standar kode *automation* anti-*flaky*:**
   - Dilarang menggunakan waktu tunggu statis (`sleep(5000)`)—wajib gunakan *explicit/dynamic wait*.
@@ -165,7 +183,7 @@ Aturan kendali *migration* dan *seeding* di bawah ini berlaku universal di **sel
   - Setiap *test case* wajib independen, memuat *assertion* bermakna (validasi *state*, *response* API, dan UI), dan jika ada tes *flaky* segera perbaiki akar masalah sinkronisasinya—bukan diakali dengan *retry* berlebihan.
 - **Pengujian keamanan dasar & pelaporan *bug*:** Uji celah dasar seperti IDOR, XSS, dan kebocoran data sensitif pada *response* API. Setiap laporan *bug* wajib menyertakan langkah reproduksi jelas, *expected vs actual result*, tingkat keparahan (*severity*), dan bukti log/tangkapan layar.
 
-### 16. Audit & Perbaikan Kode Konsisten dalam Satu Masalah (*Consistent & Zero-Regression Repair*)
+### 17. Audit & Perbaikan Kode Konsisten dalam Satu Masalah (*Consistent & Zero-Regression Repair*)
 
 - **Periksa dan perbaiki seluruh bagian yang berkaitan dengan satu masalah:** Saat menemukan atau memperbaiki *error*, *bug*, atau anomali dalam suatu masalah, **selalu bertindak konsisten dengan menelusuri dan memperbaiki seluruh kode yang berkaitan langsung dengan masalah tersebut**, meliputi:
   - Pemanggil dan penerima fungsi (*callers & callees*)
