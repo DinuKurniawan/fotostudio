@@ -16,6 +16,9 @@ export type Post = {
   waktuBacaMenit: number;
   sampul: string | null;
   sampulAlt: string;
+  seoTitle: string;
+  seoDescription: string;
+  seoImage: string | null;
   isi: Block[];
 };
 

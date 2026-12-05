@@ -28,6 +28,9 @@ export type PostRecord = {
   isi: { tipe: "p" | "h2" | "callout"; teks: string }[];
   sampul: string;
   sampulAlt: string;
+  seoTitle: string;
+  seoDescription: string;
+  seoImage: string;
   status: "DRAFT" | "SCHEDULED" | "PUBLISHED" | "ARCHIVED";
   publishedAt: string;
 };
@@ -42,6 +45,9 @@ function emptyPost(): PostRecord {
     isi: [{ tipe: "p", teks: "" }],
     sampul: "",
     sampulAlt: "",
+    seoTitle: "",
+    seoDescription: "",
+    seoImage: "",
     status: "DRAFT",
     publishedAt: "",
   };
@@ -57,6 +63,9 @@ function toRecord(row: PostRow): PostRecord {
     isi: Array.isArray(row.isi) ? (row.isi as PostRecord["isi"]) : [],
     sampul: row.sampul,
     sampulAlt: row.sampulAlt,
+    seoTitle: row.seoTitle,
+    seoDescription: row.seoDescription,
+    seoImage: row.seoImage,
     status: row.status as PostRecord["status"],
     publishedAt: row.publishedAt ? new Date(row.publishedAt).toISOString().slice(0, 16) : "",
   };
@@ -71,14 +80,25 @@ export type PostRow = {
   isi: unknown;
   sampul: string;
   sampulAlt: string;
+  seoTitle: string;
+  seoDescription: string;
+  seoImage: string;
   status: string;
   publishedAt: string | null;
   updatedAt: string;
 };
 
-export function BlogManager({ posts, canEdit }: { posts: PostRow[]; canEdit: boolean }) {
+export function BlogManager({
+  posts,
+  canEdit,
+  openNew = false,
+}: {
+  posts: PostRow[];
+  canEdit: boolean;
+  openNew?: boolean;
+}) {
   const router = useRouter();
-  const [editing, setEditing] = useState<PostRecord | null>(null);
+  const [editing, setEditing] = useState<PostRecord | null>(() => (openNew && canEdit ? emptyPost() : null));
   const [deleting, setDeleting] = useState<PostRow | null>(null);
   const [pending, start] = useTransition();
 
@@ -222,6 +242,72 @@ export function BlogManager({ posts, canEdit }: { posts: PostRow[]; canEdit: boo
                 onChange={(event) => patch((draft) => ({ ...draft, publishedAt: event.target.value }))}
               />
             </Field>
+          </div>
+
+          <div className="mt-5 rounded-(--dash-radius-inner) border border-(--dash-border) p-4">
+            <p className="text-[13px] font-semibold text-(--dash-ink)">SEO &amp; berbagi</p>
+            <p className="mt-1 text-[12px] leading-5 text-(--dash-text-tertiary)">
+              Opsional. Kosongkan untuk memakai judul, ringkasan, dan sampul artikel.
+            </p>
+            <Field label="Meta title" className="mt-3" hint="Tampil di tab browser dan hasil pencarian. Ideal ≤60 karakter.">
+              <input
+                maxLength={70}
+                className={inputClass}
+                value={editing.seoTitle}
+                onChange={(event) => patch((draft) => ({ ...draft, seoTitle: event.target.value }))}
+              />
+            </Field>
+            <Field label="Meta description" className="mt-3" hint="Deskripsi di hasil pencarian. Ideal ≤160 karakter.">
+              <textarea
+                maxLength={200}
+                className={textareaClass}
+                value={editing.seoDescription}
+                onChange={(event) => patch((draft) => ({ ...draft, seoDescription: event.target.value }))}
+              />
+            </Field>
+            <div className="mt-4">
+              <ImageField
+                label="Gambar berbagi"
+                hint="Kartu Open Graph. Kosongkan untuk memakai sampul artikel."
+                value={editing.seoImage}
+                alt={editing.seoTitle || editing.judul}
+                onChange={(src) => patch((draft) => ({ ...draft, seoImage: src }))}
+              />
+            </div>
+          </div>
+
+          <div className="mt-4 rounded-(--dash-radius-inner) border border-(--dash-border) bg-(--dash-surface-muted) p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[13px] font-medium text-(--dash-text-secondary)">Pratinjau SEO</p>
+              <span className="tabular text-[11px] text-(--dash-text-tertiary)">
+                {editing.seoTitle ? `Title ${editing.seoTitle.length}/60` : "Title otomatis"} ·{" "}
+                {editing.seoDescription ? `Deskripsi ${editing.seoDescription.length}/160` : "Deskripsi otomatis"}
+              </span>
+            </div>
+            <p className="mt-2 truncate text-[12px] text-(--dash-text-tertiary)">
+              /blog/{editing.slug || "judul-otomatis"}
+            </p>
+            <p className="mt-2 text-[17px] font-medium leading-6 text-(--dash-ink)">
+              {editing.seoTitle.trim() || editing.judul || "Judul artikel belum diisi"}
+            </p>
+            <p className="mt-1 line-clamp-2 text-[13px] leading-5 text-(--dash-text-secondary)">
+              {editing.seoDescription.trim() || editing.ringkas || "Ringkasan akan dipakai sebagai meta description."}
+            </p>
+            {(editing.seoTitle.trim() || editing.judul).length > 60 ? (
+              <p className="mt-2 text-[12px] text-(--dash-danger-text)">
+                Judul yang tampil melebihi 60 karakter dan bisa terpotong di hasil pencarian.
+              </p>
+            ) : null}
+            {(editing.seoDescription.trim() || editing.ringkas).length > 160 ? (
+              <p className="mt-1 text-[12px] text-(--dash-danger-text)">
+                Deskripsi yang tampil melebihi 160 karakter dan bisa terpotong sebagai meta description.
+              </p>
+            ) : null}
+            {!editing.seoImage && !editing.sampul ? (
+              <p className="mt-1 text-[12px] text-(--dash-text-tertiary)">
+                Sampul kosong: kartu sosial memakai gambar bawaan situs.
+              </p>
+            ) : null}
           </div>
 
           <div className="mt-5">

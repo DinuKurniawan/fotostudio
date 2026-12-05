@@ -4,12 +4,16 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser, type SessionUser } from "@/lib/auth/session";
 import type { Prisma } from "@/generated/prisma/client";
-import type { BookingStatus, PaymentStatus, UserRole } from "@/generated/prisma/enums";
+import type { BookingStatus, InvoiceStatus, PaymentStatus, UserRole } from "@/generated/prisma/enums";
 import { getNotificationPreferences } from "@/lib/settings-store";
+import { contentKeys } from "@/lib/content";
+import { STUDIO_KEY, emptyStudioData, parseStudioData } from "@/lib/studio";
 import { BOOKING_PAGE_SIZE, type BookingFilters } from "./booking-filters";
 import { CLIENT_PAGE_SIZE, type ClientFilters } from "./client-filters";
+import { INVOICE_PAGE_SIZE, type InvoiceFilters } from "./invoice-filters";
 import { INBOX_PAGE_SIZE, type InboxFilters, type InboxStatus } from "./inbox-filters";
 import { waKey } from "./client-merge";
+import { invoiceAging, effectiveInvoiceStatus } from "./receivables";
 import { jakartaMonthStart, jakartaToday, formatDate, rp } from "./format";
 
 /** Dashboard reads are request-scoped: the whole admin runs on live DB rows.
@@ -100,7 +104,7 @@ const bookingListSelect = {
   status: true,
   paymentStatus: true,
   createdAt: true,
-  invoice: { select: { nomor: true, status: true, jatuhTempo: true } },
+  invoice: { select: { id: true, nomor: true, status: true, jatuhTempo: true } },
 } satisfies Prisma.BookingSelect;
 
 export type BookingListItem = {
@@ -118,7 +122,7 @@ export type BookingListItem = {
   status: string;
   paymentStatus: string;
   createdAt: string;
-  invoice: { nomor: string; status: string; jatuhTempo: string } | null;
+  invoice: { id: string; nomor: string; status: string; jatuhTempo: string } | null;
 };
 
 type BookingListRow = Prisma.BookingGetPayload<{ select: typeof bookingListSelect }>;
@@ -147,6 +151,7 @@ function toListItem(row: BookingListRow, now: Date): BookingListItem {
     createdAt: row.createdAt.toISOString(),
     invoice: row.invoice
       ? {
+          id: row.invoice.id,
           nomor: row.invoice.nomor,
           status: overdue ? "OVERDUE" : row.invoice.status,
           jatuhTempo: row.invoice.jatuhTempo.toISOString(),
@@ -476,6 +481,146 @@ export async function listTestimonials() {
   return prisma.testimonial.findMany({ orderBy: { createdAt: "desc" } });
 }
 
+export async function listPortfolioPhotos() {
+  return prisma.photo.findMany({
+    orderBy: { createdAt: "desc" },
+    take: 500,
+    select: {
+      id: true,
+      src: true,
+      alt: true,
+      caption: true,
+      createdAt: true,
+      gallery: { select: { id: true, judul: true, status: true } },
+    },
+  });
+}
+
+export type ManageOverview = {
+  galleries: { total: number; draft: number; published: number; latest: Date | null };
+  posts: { total: number; draft: number; scheduled: number; published: number; latest: Date | null };
+  packages: { total: number; visible: number; latest: Date | null };
+  categories: { total: number; visible: number; latest: Date | null };
+  studio: { total: number; latest: Date | null };
+  testimonials: { total: number; pending: number; latest: Date | null };
+  jobs: { total: number; open: number; latest: Date | null };
+  applicants: { total: number; screening: number; latest: Date | null };
+  settings: {
+    home: Date | null;
+    about: Date | null;
+    site: Date | null;
+    faq: Date | null;
+    terms: Date | null;
+    privacy: Date | null;
+    studio: Date | null;
+  };
+};
+
+function latestDate(values: Array<Date | null | undefined>): Date | null {
+  let latest: Date | null = null;
+  for (const value of values) {
+    if (value && (!latest || value > latest)) latest = value;
+  }
+  return latest;
+}
+
+/** One read for the Manage overview cards: counts, attention badges, and the
+ *  last-saved timestamp of each section. */
+export async function getManageOverview(): Promise<ManageOverview> {
+  const [galleryGroups, postGroups, testimonialGroups, jobGroups, applicantGroups, packageGroups, categoryGroups, settingRows] =
+    await Promise.all([
+      prisma.gallery.groupBy({ by: ["status"], _count: { _all: true }, _max: { updatedAt: true } }),
+      prisma.post.groupBy({ by: ["status"], _count: { _all: true }, _max: { updatedAt: true } }),
+      prisma.testimonial.groupBy({ by: ["status"], _count: { _all: true }, _max: { createdAt: true } }),
+      prisma.job.groupBy({ by: ["status"], _count: { _all: true }, _max: { createdAt: true } }),
+      prisma.applicant.groupBy({ by: ["status"], _count: { _all: true }, _max: { createdAt: true } }),
+      prisma.package.groupBy({ by: ["tampil"], _count: { _all: true }, _max: { updatedAt: true } }),
+      prisma.category.groupBy({ by: ["tampil"], _count: { _all: true }, _max: { updatedAt: true } }),
+      prisma.siteSetting.findMany({
+        where: {
+          key: {
+            in: [
+              contentKeys.home,
+              contentKeys.about,
+              contentKeys.site,
+              contentKeys.faq,
+              contentKeys.terms,
+              contentKeys.privacy,
+              STUDIO_KEY,
+            ],
+          },
+        },
+        select: { key: true, value: true, updatedAt: true },
+      }),
+    ]);
+
+  const total = <T extends { _count: { _all: number } }>(groups: T[]) =>
+    groups.reduce((sum, group) => sum + group._count._all, 0);
+  const statusCount = (groups: Array<{ status: string; _count: { _all: number } }>, status: string) =>
+    groups.find((group) => group.status === status)?._count._all ?? 0;
+  const boolCount = (groups: Array<{ tampil: boolean; _count: { _all: number } }>, tampil: boolean) =>
+    groups.find((group) => group.tampil === tampil)?._count._all ?? 0;
+
+  const setting = new Map(settingRows.map((row) => [row.key, row.updatedAt]));
+  const studioRow = settingRows.find((row) => row.key === STUDIO_KEY);
+  const studioData = studioRow ? parseStudioData(studioRow.value) : emptyStudioData();
+  const studioTotal = studioData.ruang.length + studioData.tema.length + studioData.properti.length + studioData.peralatan.length;
+
+  return {
+    galleries: {
+      total: total(galleryGroups),
+      draft: statusCount(galleryGroups, "DRAFT"),
+      published: statusCount(galleryGroups, "PUBLISHED"),
+      latest: latestDate(galleryGroups.map((group) => group._max.updatedAt)),
+    },
+    posts: {
+      total: total(postGroups),
+      draft: statusCount(postGroups, "DRAFT"),
+      scheduled: statusCount(postGroups, "SCHEDULED"),
+      published: statusCount(postGroups, "PUBLISHED"),
+      latest: latestDate(postGroups.map((group) => group._max.updatedAt)),
+    },
+    packages: {
+      total: total(packageGroups),
+      visible: boolCount(packageGroups, true),
+      latest: latestDate(packageGroups.map((group) => group._max.updatedAt)),
+    },
+    categories: {
+      total: total(categoryGroups),
+      visible: boolCount(categoryGroups, true),
+      latest: latestDate(categoryGroups.map((group) => group._max.updatedAt)),
+    },
+    studio: {
+      total: studioTotal,
+      latest: setting.get(STUDIO_KEY) ?? null,
+    },
+    testimonials: {
+      total: total(testimonialGroups),
+      pending: statusCount(testimonialGroups, "PENDING"),
+      latest: latestDate(testimonialGroups.map((group) => group._max.createdAt)),
+    },
+    jobs: {
+      total: total(jobGroups),
+      open: statusCount(jobGroups, "OPEN"),
+      latest: latestDate(jobGroups.map((group) => group._max.createdAt)),
+    },
+    applicants: {
+      total: total(applicantGroups),
+      screening: statusCount(applicantGroups, "SCREENING"),
+      latest: latestDate(applicantGroups.map((group) => group._max.createdAt)),
+    },
+    settings: {
+      home: setting.get(contentKeys.home) ?? null,
+      about: setting.get(contentKeys.about) ?? null,
+      site: setting.get(contentKeys.site) ?? null,
+      faq: setting.get(contentKeys.faq) ?? null,
+      terms: setting.get(contentKeys.terms) ?? null,
+      privacy: setting.get(contentKeys.privacy) ?? null,
+      studio: setting.get(STUDIO_KEY) ?? null,
+    },
+  };
+}
+
 export async function listCategories() {
   return prisma.category.findMany({ orderBy: [{ urutan: "asc" }, { slug: "asc" }] });
 }
@@ -531,25 +676,110 @@ export async function listApplicants() {
   });
 }
 
-export async function listInvoices() {
-  return prisma.invoice.findMany({
-    orderBy: { createdAt: "desc" },
-    include: { booking: true },
-    take: 200,
+/** One page of the invoice list, filtered and sorted in SQL. `OVERDUE` is a
+ *  read-time state (see `effectiveInvoiceStatus`), so it translates to "SENT and
+ *  past due" instead of matching the stored enum. */
+export async function listInvoicePage(filters: InvoiceFilters, now = new Date()) {
+  const where: Prisma.InvoiceWhereInput = {};
+  if (filters.q) {
+    const contains = { contains: filters.q, mode: "insensitive" as const };
+    where.OR = [
+      { nomor: contains },
+      { booking: { kode: contains } },
+      { booking: { nama: contains } },
+    ];
+  }
+  if (filters.status === "OVERDUE") {
+    where.status = "SENT";
+    where.jatuhTempo = { lt: now };
+  } else if (filters.status === "SENT") {
+    // The tab promises what the badge shows: a SENT row past its due date reads
+    // as OVERDUE, so it never appears under "Terkirim".
+    where.status = "SENT";
+    where.jatuhTempo = { gte: now };
+  } else if (filters.status) {
+    where.status = filters.status as InvoiceStatus;
+  }
+
+  const total = await prisma.invoice.count({ where });
+  const pageCount = Math.max(1, Math.ceil(total / INVOICE_PAGE_SIZE));
+  const page = Math.min(filters.page, pageCount);
+
+  // A computed key needs the cast: TypeScript widens it to a string index.
+  const primary = { [filters.urut]: filters.arah } as Prisma.InvoiceOrderByWithRelationInput;
+  const orderBy: Prisma.InvoiceOrderByWithRelationInput[] = [primary, { createdAt: "desc" }];
+
+  const rows = await prisma.invoice.findMany({
+    where,
+    orderBy,
+    skip: (page - 1) * INVOICE_PAGE_SIZE,
+    take: INVOICE_PAGE_SIZE,
+    select: {
+      id: true,
+      nomor: true,
+      total: true,
+      terbayar: true,
+      jatuhTempo: true,
+      status: true,
+      createdAt: true,
+      booking: { select: { kode: true, nama: true, email: true } },
+    },
+  });
+
+  return { rows, total, page, pageCount };
+}
+
+/** Every uninvoiced booking plus the true match count, so the page can offer
+ *  "Buat invoice" for all of them without an invisible 20-row cut. */
+export async function listUninvoicedBookings(limit = 20) {
+  const where: Prisma.BookingWhereInput = {
+    invoice: null,
+    status: { notIn: ["CANCELLED", "REJECTED", "REFUNDED"] },
+  };
+  const [total, rows] = await Promise.all([
+    prisma.booking.count({ where }),
+    prisma.booking.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      select: { kode: true, nama: true, total: true },
+      take: limit,
+    }),
+  ]);
+  return { rows, total };
+}
+
+/** The invoice plus the booking context a printed document needs. */
+export async function getInvoice(id: string) {
+  return prisma.invoice.findUnique({
+    where: { id },
+    include: {
+      booking: {
+        include: {
+          payments: { orderBy: { tanggal: "asc" } },
+        },
+      },
+    },
   });
 }
 
-/** Bookings that still need an invoice, newest first. */
-export async function listUninvoicedBookings() {
-  return prisma.booking.findMany({
-    where: {
-      invoice: null,
-      status: { notIn: ["CANCELLED", "REJECTED", "REFUNDED"] },
-    },
-    orderBy: { createdAt: "desc" },
-    select: { kode: true, nama: true, total: true },
-    take: 20,
-  });
+/** Headline receivables figures. Only the fields the buckets need are read,
+ *  and PAID/VOID rows are excluded in SQL.
+ *  ponytail: 5 000-row cap; swap for a SQL SUM/CASE aggregate if the studio ever
+ *  carries more unpaid invoices than that at once. */
+export async function getReceivablesSummary(now = new Date()) {
+  const [invoiceCount, unpaid] = await Promise.all([
+    prisma.invoice.count(),
+    prisma.invoice.findMany({
+      where: { status: { notIn: ["PAID", "VOID"] } },
+      take: 5_000,
+      select: { status: true, total: true, terbayar: true, jatuhTempo: true },
+    }),
+  ]);
+  const aging = invoiceAging(unpaid, now);
+  const overdueCount = unpaid.filter(
+    (invoice) => effectiveInvoiceStatus(invoice.status, invoice.jatuhTempo, now) === "OVERDUE",
+  ).length;
+  return { invoiceCount, outstanding: aging.total, overdueCount, aging };
 }
 
 /** Counts behind the shell's notification dot (NTF-01). Disabled categories are
@@ -702,7 +932,7 @@ export async function listNotifications(
         id: invoice.id,
         title: `${invoice.nomor} · ${invoice.booking.nama}`,
         detail: `${rp(invoice.total - invoice.terbayar)} · jatuh tempo ${formatDate(invoice.jatuhTempo)}`,
-        href: "/dashboard/payments",
+        href: `/dashboard/payments/${invoice.id}`,
       })),
     },
     {
@@ -715,7 +945,7 @@ export async function listNotifications(
         id: payment.id,
         title: `${payment.booking.kode} · ${payment.booking.nama}`,
         detail: `${rp(payment.jumlah)} · ${formatDate(payment.createdAt)}`,
-        href: "/dashboard/payments",
+        href: `/dashboard/bookings/${payment.booking.kode}#pembayaran`,
       })),
     },
   ];

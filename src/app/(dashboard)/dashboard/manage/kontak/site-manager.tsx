@@ -54,6 +54,13 @@ export function SiteManager({ initial, canEdit }: { initial: SiteProfileData; ca
         <Field label="Deskripsi" className="mt-3">
           <textarea className={textareaClass} value={data.description} onChange={(event) => patch((draft) => ({ ...draft, description: event.target.value }))} />
         </Field>
+        <Field label="Tagline footer" className="mt-3" hint="Satu atau dua kalimat singkat di bawah logo footer.">
+          <textarea
+            className={textareaClass}
+            value={data.footerTagline}
+            onChange={(event) => patch((draft) => ({ ...draft, footerTagline: event.target.value }))}
+          />
+        </Field>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           <Field label="Rentang harga">
             <input className={inputClass} value={data.priceRange} onChange={(event) => patch((draft) => ({ ...draft, priceRange: event.target.value }))} />

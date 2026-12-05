@@ -9,7 +9,9 @@ import { CATEGORY_SLUGS, CATEGORY_SLUG_RE } from "@/lib/categories";
 import { requireUser } from "@/lib/auth/session";
 import { normaliseWa, waSchema } from "@/lib/validation";
 import { sendEmail } from "@/lib/email";
+import { siteConfig } from "@/lib/site-config";
 import { mergeTags, partitionDeletable } from "./client-merge";
+import { FINANCE_TX_OPTIONS, recalcFinance } from "./finance";
 import {
   DateBlockedError,
   SLOT_TX_OPTIONS,
@@ -21,7 +23,7 @@ import {
 } from "@/lib/booking-store";
 import { ROOMS, occupiedStarts } from "@/lib/booking";
 import { notifyStudio } from "@/lib/notify";
-import { jakartaToday } from "./format";
+import { formatDate, jakartaToday } from "./format";
 import {
   STUDIO_KINDS,
   STUDIO_KIND_LABEL,
@@ -49,7 +51,8 @@ import {
 } from "@/lib/content";
 import { writeContentSetting } from "@/lib/content-store";
 import { getBookingSettings, getPaymentSettings } from "@/lib/settings-store";
-import type { BookingStatus, PaymentMethod } from "@/generated/prisma/enums";
+import { PaymentMethod } from "@/generated/prisma/enums";
+import type { BookingStatus } from "@/generated/prisma/enums";
 
 /** Server actions for the dashboard. Each one re-reads the session, because a
  *  Server Action is a public endpoint (next/dist/docs/…/authentication.md). */
@@ -103,24 +106,28 @@ export async function setBookingStatus(formData: FormData) {
 
   const kode = String(formData.get("kode") ?? "");
   const next = String(formData.get("status") ?? "") as BookingStatus;
-  const booking = await prisma.booking.findUnique({ where: { kode } });
+  const booking = await prisma.booking.findUnique({
+    where: { kode },
+    select: { id: true, status: true },
+  });
   if (!booking) throw new Error("Booking tidak ditemukan");
   if (!BOOKING_FLOW[booking.status].includes(next)) throw new Error("Transisi status tidak valid");
 
-  await prisma.booking.update({
-    where: { id: booking.id },
-    data: { status: next, paymentStatus: next === "REFUNDED" ? "REFUNDED" : undefined },
-  });
-  if (next === "REFUNDED") {
-    await prisma.invoice.updateMany({
-      where: { bookingId: booking.id, status: { not: "VOID" } },
-      data: { status: "VOID" },
-    });
-    revalidatePath("/dashboard/payments");
-  }
+  await prisma.$transaction(async (tx) => {
+    await tx.booking.update({ where: { id: booking.id }, data: { status: next } });
+    if (next === "REFUNDED") {
+      await tx.invoice.updateMany({
+        where: { bookingId: booking.id, status: { not: "VOID" } },
+        data: { status: "VOID" },
+      });
+    }
+    await recalcFinance(tx, booking.id);
+  }, FINANCE_TX_OPTIONS);
+
   await log(`Ubah status ke ${next}`, "Booking", booking.id, booking.id);
   revalidatePath(`/dashboard/bookings/${kode}`);
   revalidatePath("/dashboard/bookings");
+  revalidatePath("/dashboard/payments");
   revalidatePath("/dashboard");
 }
 
@@ -130,7 +137,9 @@ export async function recordPayment(formData: FormData) {
 
   const kode = String(formData.get("kode") ?? "");
   const jumlah = Number(formData.get("jumlah"));
-  const metode = (String(formData.get("metode") ?? "TRANSFER") || "TRANSFER") as PaymentMethod;
+  const metodeRaw = String(formData.get("metode") ?? "TRANSFER");
+  // The enum is allow-listed here: a crafted form value must not reach Prisma.
+  const metode = (Object.hasOwn(PaymentMethod, metodeRaw) ? metodeRaw : "TRANSFER") as PaymentMethod;
   const catatan = String(formData.get("catatan") ?? "").trim() || null;
   const buktiRaw = String(formData.get("buktiUrl") ?? "").trim();
   let buktiUrl: string | null = null;
@@ -143,27 +152,170 @@ export async function recordPayment(formData: FormData) {
       throw new Error("Tautan bukti harus URL http(s) yang valid");
     }
   }
-
-  if (!Number.isFinite(jumlah) || jumlah <= 0) throw new Error("Jumlah pembayaran tidak valid");
-
-  const booking = await prisma.booking.findUnique({ where: { kode }, include: { payments: true } });
-  if (!booking) throw new Error("Booking tidak ditemukan");
-
-  const paid = booking.payments.reduce((sum, payment) => sum + payment.jumlah, 0) + jumlah;
-  const paymentStatus = paid >= booking.total ? "PAID" : paid > 0 ? "DP_PAID" : "UNPAID";
-
-  await prisma.payment.create({ data: { bookingId: booking.id, jumlah, metode, catatan, buktiUrl } });
-  await prisma.booking.update({ where: { id: booking.id }, data: { paymentStatus } });
-  const invoice = await prisma.invoice.findUnique({ where: { bookingId: booking.id }, select: { status: true } });
-  if (invoice && invoice.status !== "VOID") {
-    await prisma.invoice.update({
-      where: { bookingId: booking.id },
-      data: { terbayar: paid, status: paid >= booking.total ? "PAID" : "SENT" },
-    });
+  if (!Number.isFinite(jumlah) || !Number.isInteger(jumlah) || jumlah <= 0) {
+    throw new Error("Jumlah pembayaran tidak valid");
   }
-  await log(`Catat pembayaran ${new Intl.NumberFormat("id-ID").format(jumlah)}`, "Payment", booking.id, booking.id);
+
+  // One transaction, row-locked: two payments for the same booking cannot both
+  // read the same "paid so far" and overwrite each other's `terbayar`.
+  const { bookingId, invoiceId } = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`finance:${kode}`})::bigint)`;
+    const booking = await tx.booking.findUnique({
+      where: { kode },
+      select: { id: true, total: true, status: true },
+    });
+    if (!booking) throw new Error("Booking tidak ditemukan");
+    if (booking.status === "CANCELLED" || booking.status === "REJECTED" || booking.status === "REFUNDED") {
+      throw new Error("Booking ini sudah ditutup; pembayaran tidak bisa dicatat.");
+    }
+
+    const sum = await tx.payment.aggregate({ where: { bookingId: booking.id }, _sum: { jumlah: true } });
+    const paid = sum._sum.jumlah ?? 0;
+    if (paid + jumlah > booking.total) {
+      const sisa = new Intl.NumberFormat("id-ID").format(Math.max(0, booking.total - paid));
+      throw new Error(`Jumlah melebihi sisa tagihan (Rp ${sisa}). Kurangi nominalnya.`);
+    }
+
+    await tx.payment.create({ data: { bookingId: booking.id, jumlah, metode, catatan, buktiUrl } });
+    await recalcFinance(tx, booking.id);
+    const invoice = await tx.invoice.findUnique({
+      where: { bookingId: booking.id },
+      select: { id: true },
+    });
+    return { bookingId: booking.id, invoiceId: invoice?.id ?? null };
+  }, FINANCE_TX_OPTIONS);
+
+  await log(`Catat pembayaran ${new Intl.NumberFormat("id-ID").format(jumlah)}`, "Payment", bookingId, bookingId);
   revalidatePath(`/dashboard/bookings/${kode}`);
   revalidatePath("/dashboard/payments");
+  if (invoiceId) revalidatePath(`/dashboard/payments/${invoiceId}`);
+  revalidatePath("/dashboard");
+}
+
+/** Void an invoice without deleting it, so the number stays auditable. The
+ *  booking is untouched: a void invoice just stops counting as receivables. */
+export async function voidInvoice(formData: FormData) {
+  const user = await requireUser();
+  if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+
+  const id = String(formData.get("id") ?? "");
+  const invoice = await prisma.invoice.findUnique({
+    where: { id },
+    select: { id: true, nomor: true, bookingId: true, status: true },
+  });
+  if (!invoice) throw new Error("Invoice tidak ditemukan");
+  if (invoice.status === "VOID") throw new Error("Invoice sudah di-void");
+  if (invoice.status === "PAID") throw new Error("Invoice lunas tidak bisa di-void.");
+
+  await prisma.invoice.update({ where: { id: invoice.id }, data: { status: "VOID" } });
+  await log(`Void invoice ${invoice.nomor}`, "Invoice", invoice.id, invoice.bookingId);
+  revalidatePath("/dashboard/payments");
+  revalidatePath(`/dashboard/payments/${invoice.id}`);
+  revalidatePath("/dashboard");
+}
+
+/** Reset a void invoice so it can be collected again. The due date is pushed
+ *  out by the configured window, because the old one is likely already past. */
+export async function reopenInvoice(formData: FormData) {
+  const user = await requireUser();
+  if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+
+  const id = String(formData.get("id") ?? "");
+  const invoice = await prisma.invoice.findUnique({
+    where: { id },
+    select: { id: true, nomor: true, bookingId: true, status: true },
+  });
+  if (!invoice) throw new Error("Invoice tidak ditemukan");
+  if (invoice.status !== "VOID") throw new Error("Hanya invoice void yang bisa dibuka kembali");
+
+  const { dueDays } = await getPaymentSettings();
+  await prisma.$transaction(async (tx) => {
+    await tx.invoice.update({
+      where: { id: invoice.id },
+      data: { status: "SENT", jatuhTempo: new Date(Date.now() + dueDays * 86_400_000) },
+    });
+    await recalcFinance(tx, invoice.bookingId);
+  }, FINANCE_TX_OPTIONS);
+
+  await log(`Buka kembali invoice ${invoice.nomor}`, "Invoice", invoice.id, invoice.bookingId);
+  revalidatePath("/dashboard/payments");
+  revalidatePath(`/dashboard/payments/${invoice.id}`);
+  revalidatePath("/dashboard");
+}
+
+/** Move the due date. Kept separate from creating an invoice, because a client
+ *  asking for more time is the common case the fixed window cannot express. */
+export async function setInvoiceDueDate(formData: FormData) {
+  const user = await requireUser();
+  if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+
+  const id = String(formData.get("id") ?? "");
+  const raw = String(formData.get("jatuhTempo") ?? "").trim();
+  const due = dateOnly(raw);
+  const invoice = await prisma.invoice.findUnique({
+    where: { id },
+    select: { id: true, nomor: true, bookingId: true, status: true },
+  });
+  if (!invoice) throw new Error("Invoice tidak ditemukan");
+  if (invoice.status === "VOID") throw new Error("Invoice void tidak punya jatuh tempo");
+  if (invoice.status === "PAID") throw new Error("Invoice sudah lunas");
+
+  await prisma.invoice.update({ where: { id: invoice.id }, data: { jatuhTempo: due } });
+  await log(`Ubah jatuh tempo ${invoice.nomor}`, "Invoice", invoice.id, invoice.bookingId);
+  revalidatePath("/dashboard/payments");
+  revalidatePath(`/dashboard/payments/${invoice.id}`);
+}
+
+/** Email the invoice as a plain-text notice. The PDF lives in the browser's
+ *  print dialog, so the message links back to the printable page instead of
+ *  attaching a file the server would have to generate. */
+export async function sendInvoiceEmail(formData: FormData) {
+  const user = await requireUser();
+  if (user.role === "EDITOR") throw new Error("Tidak punya akses");
+
+  const id = String(formData.get("id") ?? "");
+  const invoice = await prisma.invoice.findUnique({
+    where: { id },
+    include: { booking: { select: { kode: true, nama: true, email: true } } },
+  });
+  if (!invoice) throw new Error("Invoice tidak ditemukan");
+  if (invoice.status === "VOID") throw new Error("Invoice void tidak bisa dikirim");
+
+  const settings = await getPaymentSettings();
+  const sisa = Math.max(0, invoice.total - invoice.terbayar);
+  const lines = [
+    `Halo ${invoice.booking.nama},`,
+    "",
+    `Berikut tagihan untuk booking ${invoice.booking.kode}.`,
+    `Nomor invoice : ${invoice.nomor}`,
+    `Total         : Rp ${new Intl.NumberFormat("id-ID").format(invoice.total)}`,
+    `Sudah dibayar : Rp ${new Intl.NumberFormat("id-ID").format(invoice.terbayar)}`,
+    `Sisa tagihan  : Rp ${new Intl.NumberFormat("id-ID").format(sisa)}`,
+    `Jatuh tempo   : ${formatDate(invoice.jatuhTempo)}`,
+  ];
+  if (settings.bankName || settings.accountNumber) {
+    lines.push(
+      "",
+      "Transfer ke:",
+      settings.bankName,
+      settings.accountNumber,
+      settings.accountHolder ? `a.n. ${settings.accountHolder}` : "",
+    );
+  }
+  if (settings.instructions) lines.push("", settings.instructions);
+  lines.push("", "Terima kasih.", siteConfig.name);
+
+  const result = await sendEmail({
+    to: invoice.booking.email,
+    subject: `Invoice ${invoice.nomor} — ${siteConfig.name}`,
+    text: lines.filter((line) => line !== undefined).join("\n"),
+  });
+  if (!result.sent) {
+    throw new Error("Email gagal dikirim. Periksa konfigurasi email lalu coba lagi.");
+  }
+
+  await log(`Kirim invoice ${invoice.nomor}`, "Invoice", invoice.id, invoice.bookingId);
+  revalidatePath(`/dashboard/payments/${invoice.id}`);
 }
 
 export async function createManualBooking(formData: FormData) {
@@ -480,6 +632,16 @@ export async function bulkSetBookingStatus(
     });
     if (count === 0) return { error: "Tidak ada booking yang bisa diubah ke status itu." };
 
+    // The payment badge is derived from status + ledger; bulk moves must keep it
+    // in step, so re-derive for the rows that actually changed.
+    const changed = await prisma.booking.findMany({
+      where: { kode: { in: kodes }, status: target },
+      select: { id: true },
+    });
+    await prisma.$transaction(async (tx) => {
+      for (const row of changed) await recalcFinance(tx, row.id);
+    }, FINANCE_TX_OPTIONS);
+
     await log(`Ubah status massal ke ${target}`, "Booking", "bulk");
     revalidatePath("/dashboard/bookings");
     revalidatePath("/dashboard");
@@ -568,11 +730,16 @@ export async function updateBooking(formData: FormData) {
       }
       if (await isDateBlocked(tx, tanggalRaw)) throw new Error(`Tanggal ${tanggalRaw} diblokir studio.`);
       await tx.booking.update({ where: { id: booking.id }, data });
+      // A reprice must reach the invoice too, or the client keeps the old total.
+      await recalcFinance(tx, booking.id);
     }, SLOT_TX_OPTIONS);
 
     if (slotBlocked) throw slotTaken;
   } else {
-    await prisma.booking.update({ where: { id: booking.id }, data });
+    await prisma.$transaction(async (tx) => {
+      await tx.booking.update({ where: { id: booking.id }, data });
+      await recalcFinance(tx, booking.id);
+    }, FINANCE_TX_OPTIONS);
   }
 
   await log("Ubah booking", "Booking", booking.id, booking.id);
@@ -616,37 +783,56 @@ export async function createInvoice(formData: FormData) {
   const user = await requireUser();
   if (user.role === "EDITOR") throw new Error("Tidak punya akses");
   const kode = String(formData.get("kode") ?? "");
-  const booking = await prisma.booking.findUnique({
-    where: { kode },
-    include: { invoice: true, payments: true },
-  });
-  if (!booking) throw new Error("Booking tidak ditemukan");
-  if (booking.invoice) throw new Error(`Invoice ${booking.invoice.nomor} sudah ada`);
-  if (booking.status === "CANCELLED" || booking.status === "REJECTED" || booking.status === "REFUNDED") {
-    throw new Error("Booking tidak bisa ditagih");
-  }
-
-  const [year, month] = jakartaToday().split("-") as [string, string];
-  const prefix = `INV-${year}${month}-`;
-  const last = await prisma.invoice.findFirst({
-    where: { nomor: { startsWith: prefix } },
-    orderBy: { nomor: "desc" },
-    select: { nomor: true },
-  });
-  const nomor = `${prefix}${String(Number(last?.nomor.slice(prefix.length) ?? 0) + 1).padStart(4, "0")}`;
-  const paid = booking.payments.reduce((sum, payment) => sum + payment.jumlah, 0);
   const paymentSettings = await getPaymentSettings();
-  const invoice = await prisma.invoice.create({
-    data: {
-      nomor,
-      bookingId: booking.id,
-      total: booking.total,
-      terbayar: paid,
-      jatuhTempo: new Date(Date.now() + paymentSettings.dueDays * 86_400_000),
-      status: paid >= booking.total ? "PAID" : "SENT",
-    },
-  });
-  await log(`Buat invoice ${nomor}`, "Invoice", invoice.id, booking.id);
+
+  // The number is allocated inside a lock, so two "Buat invoice" clicks in the
+  // same month cannot both read the same last number.
+  const nomor = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('invoice-number')::bigint)`;
+    const booking = await tx.booking.findUnique({
+      where: { kode },
+      include: { invoice: true, payments: { select: { jumlah: true } } },
+    });
+    if (!booking) throw new Error("Booking tidak ditemukan");
+    if (booking.invoice) throw new Error(`Invoice ${booking.invoice.nomor} sudah ada`);
+    if (booking.status === "CANCELLED" || booking.status === "REJECTED" || booking.status === "REFUNDED") {
+      throw new Error("Booking tidak bisa ditagih");
+    }
+
+    const [year, month] = jakartaToday().split("-") as [string, string];
+    const prefix = `INV-${year}${month}-`;
+    const last = await tx.invoice.findFirst({
+      where: { nomor: { startsWith: prefix } },
+      orderBy: { nomor: "desc" },
+      select: { nomor: true },
+    });
+    const number = `${prefix}${String(Number(last?.nomor.slice(prefix.length) ?? 0) + 1).padStart(4, "0")}`;
+    const paid = booking.payments.reduce((sum, payment) => sum + payment.jumlah, 0);
+
+    const invoice = await tx.invoice.create({
+      data: {
+        nomor: number,
+        bookingId: booking.id,
+        total: booking.total,
+        terbayar: paid,
+        jatuhTempo: new Date(Date.now() + paymentSettings.dueDays * 86_400_000),
+        status: paid >= booking.total ? "PAID" : "SENT",
+      },
+      select: { id: true },
+    });
+    await tx.activityLog.create({
+      data: {
+        actorId: user.id,
+        actorNama: user.name,
+        aksi: `Buat invoice ${number}`,
+        entitas: "Invoice",
+        entitasId: invoice.id,
+        bookingId: booking.id,
+      },
+    });
+    return number;
+  }, FINANCE_TX_OPTIONS);
+
   revalidatePath("/dashboard/payments");
   revalidatePath(`/dashboard/bookings/${kode}`);
   revalidatePath("/dashboard");
@@ -1939,6 +2125,9 @@ const postPayloadSchema = z.object({
   isi: z.array(postBlockSchema).min(1, "Artikel minimal punya satu blok").max(200),
   sampul: z.string().trim().max(500),
   sampulAlt: z.string().trim().min(2, "Alt sampul wajib diisi").max(200),
+  seoTitle: z.string().trim().max(70, "Meta title maksimal 70 karakter").optional().default(""),
+  seoDescription: z.string().trim().max(200, "Meta description maksimal 200 karakter").optional().default(""),
+  seoImage: z.string().trim().max(500).optional().default(""),
   status: z.enum(["DRAFT", "SCHEDULED", "PUBLISHED", "ARCHIVED"]),
   publishedAt: z.string().trim().max(40).optional().default(""),
 });
@@ -1958,6 +2147,7 @@ export async function savePost(formData: FormData): Promise<{ id: string; slug: 
   const data = assertParsed(postPayloadSchema, payload(formData));
 
   const sampul = data.sampul ? normalisePhotoSrc(data.sampul) : "";
+  const seoImage = data.seoImage ? normalisePhotoSrc(data.seoImage) : "";
   const slug = await uniquePostSlug(data.slug || data.judul, data.id);
   const publishedAt = data.publishedAt ? jakartaDateTime(data.publishedAt) : null;
   if (publishedAt && Number.isNaN(publishedAt.getTime())) throw new Error("Tanggal terbit tidak valid");
@@ -1972,6 +2162,9 @@ export async function savePost(formData: FormData): Promise<{ id: string; slug: 
     isi: data.isi,
     sampul,
     sampulAlt: data.sampulAlt,
+    seoTitle: data.seoTitle || null,
+    seoDescription: data.seoDescription || null,
+    seoImage: seoImage || null,
     status: data.status,
     publishedAt,
   };

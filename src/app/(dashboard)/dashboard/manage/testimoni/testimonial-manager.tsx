@@ -54,18 +54,25 @@ const emptyDraft = (): Draft => ({
   tampilDiHome: false,
 });
 
+type ReviewFilter = "ALL" | keyof typeof REVIEW_STATUS;
+
 export function TestimonialManager({
   testimonials,
   brands,
   canEdit,
   canModerate,
+  initialStatus,
 }: {
   testimonials: TestimonialRow[];
   brands: BrandRow[];
   canEdit: boolean;
   canModerate: boolean;
+  initialStatus?: string;
 }) {
   const router = useRouter();
+  const [filter, setFilter] = useState<ReviewFilter>(() =>
+    initialStatus && initialStatus in REVIEW_STATUS ? (initialStatus as ReviewFilter) : "ALL",
+  );
   const [draft, setDraft] = useState<Draft | null>(null);
   const [brandDraft, setBrandDraft] = useState<BrandRow | null>(null);
   const [pending, start] = useTransition();
@@ -140,25 +147,60 @@ export function TestimonialManager({
   }
 
   const grouped = Object.keys(REVIEW_STATUS) as (keyof typeof REVIEW_STATUS)[];
+  const pendingCount = testimonials.filter((review) => review.status === "PENDING").length;
+  const filters: ReviewFilter[] = ["ALL", ...grouped];
+  const visible = filter === "ALL" ? testimonials : testimonials.filter((review) => review.status === filter);
+  const countFor = (value: ReviewFilter) =>
+    value === "ALL" ? testimonials.length : testimonials.filter((review) => review.status === value).length;
 
   return (
     <div className="flex flex-col gap-5">
       <Card
         title="Ulasan"
-        subtitle={`${testimonials.length} ulasan. Ulasan baru dari situs masuk sebagai Pending.`}
+        subtitle={`${testimonials.length} ulasan · ${pendingCount} menunggu moderasi.`}
         action={
           <AddButton label="Tulis testimoni" disabled={!canEdit} onClick={() => setDraft(emptyDraft())} />
         }
       >
+        {testimonials.length > 0 ? (
+          <div role="group" aria-label="Filter status ulasan" className="mb-4 flex flex-wrap gap-2">
+            {filters.map((value) => {
+              const selected = filter === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setFilter(value)}
+                  className={`inline-flex h-9 items-center rounded-(--dash-radius-pill) px-3.5 text-[13px] font-medium transition-colors ${
+                    selected
+                      ? "bg-(--dash-ink) text-(--dash-surface)"
+                      : "bg-(--dash-surface-muted) text-(--dash-ink) hover:bg-(--dash-surface-sunken)"
+                  }`}
+                >
+                  {value === "ALL" ? "Semua" : REVIEW_STATUS[value].label}
+                  <span className={`tabular ml-2 text-[11px] ${selected ? "text-(--dash-surface)" : "text-(--dash-text-secondary)"}`}>
+                    {countFor(value)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
         {testimonials.length === 0 ? (
           <EmptyState
             icon={<IconStar size={32} />}
             title="Belum ada ulasan"
             description="Ulasan dari halaman Testimoni situs akan muncul di sini, atau tulis testimoni manual."
           />
+        ) : visible.length === 0 ? (
+          <p className="rounded-(--dash-radius-inner) bg-(--dash-surface-muted) px-4 py-6 text-[13px] text-(--dash-text-secondary)">
+            Tidak ada ulasan dengan status {filter === "ALL" ? "ini" : REVIEW_STATUS[filter].label.toLowerCase()}.
+          </p>
         ) : (
           <ul className="flex flex-col gap-3">
-            {testimonials.map((review) => {
+            {visible.map((review) => {
               const status = REVIEW_STATUS[review.status as keyof typeof REVIEW_STATUS] ?? REVIEW_STATUS.PENDING;
               return (
                 <li key={review.id} className="rounded-(--dash-radius-inner) border border-(--dash-border) p-4">

@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { CATEGORIES } from "@/lib/categories";
 import { PageHeader } from "@/components/dashboard/ui";
 import { NewCategoryButton } from "@/components/dashboard/new-category-button";
 import { IconChevronLeft } from "@/components/dashboard/icons";
+import { ManageTabs } from "@/components/dashboard/manage-tabs";
 import {
   listAddOnsForManage,
   listCategories,
@@ -12,6 +14,8 @@ import {
 import { PackageManager, type AddOnRow, type PackageRow } from "./package-manager";
 
 export const instant = false;
+
+export const metadata: Metadata = { title: "Layanan & Paket — Lenscraft" };
 
 /** @db.Date-ish dates are rendered in Jakarta so the input shows the day the
  *  editor picked, not the UTC day stored. */
@@ -90,6 +94,7 @@ export default async function ServicesManagePage({
           </div>
         }
       />
+      <ManageTabs />
       <PackageManager
         key={tambah ?? "closed"}
         categories={categoryOptions}

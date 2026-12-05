@@ -16,11 +16,13 @@ type State = { error: string | null };
 export function NewGalleryButton({
   categories,
   canEdit,
+  autoOpen = false,
 }: {
   categories: { slug: string; name: string }[];
   canEdit: boolean;
+  autoOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(autoOpen && canEdit);
   const router = useRouter();
   const [state, action, pending] = useActionState<State, FormData>(async (_previous, formData) => {
     try {

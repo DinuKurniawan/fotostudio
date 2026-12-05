@@ -1,11 +1,15 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { requireScope } from "@/lib/dashboard/queries";
 import { getManageSiteProfile } from "@/lib/content-store";
 import { PageHeader } from "@/components/dashboard/ui";
 import { IconChevronLeft } from "@/components/dashboard/icons";
+import { ManageTabs } from "@/components/dashboard/manage-tabs";
 import { SiteManager } from "./site-manager";
 
 export const instant = false;
+
+export const metadata: Metadata = { title: "Kontak & Identitas — Lenscraft" };
 
 export default async function ContactManagePage() {
   const user = await requireScope("manage");
@@ -27,6 +31,7 @@ export default async function ContactManagePage() {
           </Link>
         }
       />
+      <ManageTabs />
       <SiteManager initial={profile} canEdit={canEdit} />
     </div>
   );

@@ -1,11 +1,15 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { requireScope } from "@/lib/dashboard/queries";
 import { getManageAbout } from "@/lib/content-store";
 import { PageHeader } from "@/components/dashboard/ui";
 import { IconChevronLeft } from "@/components/dashboard/icons";
+import { ManageTabs } from "@/components/dashboard/manage-tabs";
 import { AboutManager } from "./about-manager";
 
 export const instant = false;
+
+export const metadata: Metadata = { title: "Tentang Kami — Lenscraft" };
 
 export default async function AboutManagePage() {
   const user = await requireScope("manage");
@@ -27,6 +31,7 @@ export default async function AboutManagePage() {
           </Link>
         }
       />
+      <ManageTabs />
       <AboutManager initial={content} canEdit={canEdit} />
     </div>
   );

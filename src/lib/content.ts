@@ -61,10 +61,14 @@ const CTA = z.object({
   href: internalOrHttps("Tautan tombol"),
 });
 
+export const DEFAULT_FOOTER_TAGLINE =
+  "Studio fotografi di Jakarta sejak 2016. Lebih dari 400 sesi pengantin, keluarga, wisuda, dan brand.";
+
 export const siteProfileSchema = z.object({
   name: text(120, "Nama situs"),
   legalName: text(120, "Nama legal"),
   description: text(300, "Deskripsi"),
+  footerTagline: text(200, "Tagline footer").default(DEFAULT_FOOTER_TAGLINE),
   email: z.string().trim().email("Email tidak valid").max(160),
   whatsapp: z
     .string()

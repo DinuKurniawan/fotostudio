@@ -1,12 +1,21 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { requireScope, listPosts } from "@/lib/dashboard/queries";
 import { PageHeader } from "@/components/dashboard/ui";
 import { IconChevronLeft } from "@/components/dashboard/icons";
+import { ManageTabs } from "@/components/dashboard/manage-tabs";
 import { BlogManager, type PostRow } from "./blog-manager";
 
 export const instant = false;
 
-export default async function BlogManagePage() {
+export const metadata: Metadata = { title: "Blog — Lenscraft" };
+
+export default async function BlogManagePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ baru?: string }>;
+}) {
+  const { baru } = await searchParams;
   const user = await requireScope("manage");
   const posts = await listPosts();
   const rows: PostRow[] = posts.map((post) => ({
@@ -18,6 +27,9 @@ export default async function BlogManagePage() {
     isi: post.isi,
     sampul: post.sampul,
     sampulAlt: post.sampulAlt,
+    seoTitle: post.seoTitle ?? "",
+    seoDescription: post.seoDescription ?? "",
+    seoImage: post.seoImage ?? "",
     status: post.status,
     publishedAt: post.publishedAt?.toISOString() ?? null,
     updatedAt: post.updatedAt.toISOString(),
@@ -38,7 +50,12 @@ export default async function BlogManagePage() {
           </Link>
         }
       />
-      <BlogManager posts={rows} canEdit={user.role === "OWNER" || user.role === "EDITOR"} />
+      <ManageTabs />
+      <BlogManager
+        posts={rows}
+        canEdit={user.role === "OWNER" || user.role === "EDITOR"}
+        openNew={baru === "1"}
+      />
     </div>
   );
 }

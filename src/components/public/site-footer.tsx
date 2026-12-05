@@ -46,10 +46,7 @@ export async function SiteFooter() {
                 </span>
               </span>
             </Link>
-            <p className="mt-4 text-[13px] leading-[1.65]">
-              Studio fotografi di Jakarta sejak 2016. Lebih dari 400 sesi pengantin, keluarga,
-              wisuda, dan brand.
-            </p>
+            <p className="mt-4 text-[13px] leading-[1.65]">{profile.footerTagline}</p>
           </div>
 
           <nav aria-label="Tautan cepat">

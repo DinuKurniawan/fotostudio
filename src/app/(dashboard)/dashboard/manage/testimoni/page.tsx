@@ -1,12 +1,21 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { requireScope, listBrands, listTestimonials } from "@/lib/dashboard/queries";
 import { PageHeader } from "@/components/dashboard/ui";
 import { IconChevronLeft } from "@/components/dashboard/icons";
+import { ManageTabs } from "@/components/dashboard/manage-tabs";
 import { TestimonialManager, type BrandRow, type TestimonialRow } from "./testimonial-manager";
 
 export const instant = false;
 
-export default async function TestimonialsManagePage() {
+export const metadata: Metadata = { title: "Testimoni — Lenscraft" };
+
+export default async function TestimonialsManagePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const { status } = await searchParams;
   const user = await requireScope("manage");
   const [testimonials, brands] = await Promise.all([listTestimonials(), listBrands()]);
   const canEdit = user.role !== "STAFF";
@@ -46,11 +55,13 @@ export default async function TestimonialsManagePage() {
           </Link>
         }
       />
+      <ManageTabs />
       <TestimonialManager
         testimonials={rows}
         brands={brandRows}
         canEdit={canEdit}
         canModerate={canEdit}
+        initialStatus={status}
       />
     </div>
   );

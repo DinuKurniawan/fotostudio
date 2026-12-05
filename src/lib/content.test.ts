@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_ABOUT,
   DEFAULT_FAQ,
+  DEFAULT_FOOTER_TAGLINE,
   DEFAULT_HOME,
   DEFAULT_PRIVACY,
   DEFAULT_SITE_PROFILE,
@@ -38,6 +39,14 @@ test("a home document saved before showreel existed still parses", () => {
 
   const parsed = homeSchema.parse(legacy);
   assert.deepEqual(parsed.hero.showreel, { url: "", label: "Watch Showreel", duration: "" });
+});
+
+test("a site profile saved before the footer tagline existed still parses", () => {
+  const legacy = JSON.parse(JSON.stringify(DEFAULT_SITE_PROFILE)) as Record<string, unknown>;
+  delete legacy.footerTagline;
+
+  const parsed = siteProfileSchema.parse(legacy);
+  assert.equal(parsed.footerTagline, DEFAULT_FOOTER_TAGLINE);
 });
 
 test("content schemas reject unsafe image and link fields", () => {

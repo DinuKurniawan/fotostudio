@@ -23,17 +23,20 @@ export async function generateMetadata({
   const { slug } = await params;
   const post = (await getPublicPosts()).find((item) => item.slug === slug);
   if (!post) return {};
+  const seoTitle = post.seoTitle || `${post.judul} — Journal Lenscraft`;
+  const seoDescription = post.seoDescription || post.ringkas;
+  const seoImage = post.seoImage || post.sampul;
   return {
-    title: `${post.judul} — Journal Lenscraft`,
-    description: post.ringkas,
+    title: seoTitle,
+    description: seoDescription,
     alternates: { canonical: `/blog/${post.slug}` },
     openGraph: {
       type: "article",
-      title: post.judul,
-      description: post.ringkas,
+      title: post.seoTitle || post.judul,
+      description: seoDescription,
       url: `/blog/${post.slug}`,
       publishedTime: post.tanggal,
-      images: post.sampul ? [{ url: post.sampul, alt: post.sampulAlt }] : undefined,
+      images: seoImage ? [{ url: seoImage, alt: post.sampulAlt }] : undefined,
     },
   };
 }

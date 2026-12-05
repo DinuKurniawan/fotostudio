@@ -1,12 +1,16 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { requireScope } from "@/lib/dashboard/queries";
 import { getStudioData } from "@/lib/studio-store";
 import { Card, PageHeader } from "@/components/dashboard/ui";
 import { IconChevronLeft } from "@/components/dashboard/icons";
+import { ManageTabs } from "@/components/dashboard/manage-tabs";
 import { siteConfig } from "@/lib/site-config";
 import { StudioManager } from "./studio-manager";
 
 export const instant = false;
+
+export const metadata: Metadata = { title: "Studio & Fasilitas — Lenscraft" };
 
 const DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
@@ -30,7 +34,7 @@ export default async function StudioManagePage() {
           </Link>
         }
       />
-
+      <ManageTabs />
       <StudioManager data={data} canEdit={canEdit} />
 
       <div className="grid gap-5 lg:grid-cols-2">

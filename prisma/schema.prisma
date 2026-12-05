@@ -419,6 +419,9 @@ model Post {
   isi         Json
   sampul      String
   sampulAlt   String
+  seoTitle       String?
+  seoDescription String?
+  seoImage       String?
   status      ContentStatus @default(DRAFT)
   publishedAt DateTime?
   penulisId   String?

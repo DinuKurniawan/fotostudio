@@ -1,11 +1,15 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { requireScope } from "@/lib/dashboard/queries";
 import { getManageFaq, getManageLegal } from "@/lib/content-store";
 import { PageHeader } from "@/components/dashboard/ui";
 import { IconChevronLeft } from "@/components/dashboard/icons";
+import { ManageTabs } from "@/components/dashboard/manage-tabs";
 import { FaqManager } from "./faq-manager";
 
 export const instant = false;
+
+export const metadata: Metadata = { title: "FAQ & Dokumen Hukum — Lenscraft" };
 
 export default async function FaqManagePage() {
   const user = await requireScope("manage");
@@ -31,6 +35,7 @@ export default async function FaqManagePage() {
           </Link>
         }
       />
+      <ManageTabs />
       <FaqManager faq={faq} terms={terms} privacy={privacy} canEdit={canEdit} />
     </div>
   );

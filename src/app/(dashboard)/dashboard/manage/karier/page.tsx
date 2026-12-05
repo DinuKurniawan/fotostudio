@@ -1,10 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { requireScope, listApplicants, listJobs } from "@/lib/dashboard/queries";
 import { PageHeader } from "@/components/dashboard/ui";
 import { IconChevronLeft } from "@/components/dashboard/icons";
+import { ManageTabs } from "@/components/dashboard/manage-tabs";
 import { KarierManager, type ApplicantRow, type JobRow } from "./karier-manager";
 
 export const instant = false;
+
+export const metadata: Metadata = { title: "Karier — Lenscraft" };
 
 export default async function CareersManagePage() {
   const user = await requireScope("manage");
@@ -54,6 +58,7 @@ export default async function CareersManagePage() {
           </Link>
         }
       />
+      <ManageTabs />
       <KarierManager
         jobs={jobRows}
         applicants={applicantRows}

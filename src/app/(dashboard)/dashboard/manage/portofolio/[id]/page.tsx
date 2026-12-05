@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getGallery, listCategories, requireScope } from "@/lib/dashboard/queries";
@@ -8,6 +9,8 @@ import { IconChevronLeft } from "@/components/dashboard/icons";
 import { GalleryEditor } from "./gallery-editor";
 
 export const instant = false;
+
+export const metadata: Metadata = { title: "Edit galeri — Lenscraft" };
 
 export default async function GalleryEditorPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireScope("manage");

@@ -1,11 +1,15 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { requireScope } from "@/lib/dashboard/queries";
 import { getManageHome } from "@/lib/content-store";
 import { PageHeader } from "@/components/dashboard/ui";
 import { IconChevronLeft } from "@/components/dashboard/icons";
+import { ManageTabs } from "@/components/dashboard/manage-tabs";
 import { HomeManager } from "./home-manager";
 
 export const instant = false;
+
+export const metadata: Metadata = { title: "Beranda — Lenscraft" };
 
 export default async function HomeManagePage() {
   const user = await requireScope("manage");
@@ -27,6 +31,7 @@ export default async function HomeManagePage() {
           </Link>
         }
       />
+      <ManageTabs />
       <HomeManager initial={content} canEdit={canEdit} />
     </div>
   );
