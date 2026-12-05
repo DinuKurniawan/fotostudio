@@ -1,4 +1,6 @@
-Piagam operasional wajib bagi seluruh *AI coding agent* yang beroperasi di dalam repositori ini. Aturan di dalam dokumen ini bersifat **universal dan mengikat di seluruh *tech stack*, bahasa pemrograman, *framework*, *runtime*, *database*, dan platform** (Web, Mobile, Desktop, Backend/API, CLI, Microservices, Monolith, maupun Infrastruktur Cloud) sebelum, selama, dan setelah merancang, menulis, memodifikasi, maupun menguji kode.
+# AGENTS.md
+
+> Piagam operasional wajib bagi seluruh *AI coding agent* yang beroperasi di dalam repositori ini. Aturan di dalam dokumen ini bersifat **universal dan mengikat di seluruh *tech stack*, bahasa pemrograman, *framework*, *runtime*, *database*, dan platform** (Web, Mobile, Desktop, Backend/API, CLI, Microservices, Monolith, maupun Infrastruktur Cloud) sebelum, selama, dan setelah merancang, menulis, memodifikasi, maupun menguji kode.
 
 ---
 
@@ -43,15 +45,16 @@ Dalam setiap analisis, perencanaan, dan eksekusi teknis, agen wajib berpikir dan
   5. Pengujian & audit pasca-implementasi
 - **Tuntas tanpa kode terpotong:** Selesaikan setiap tahap secara penuh dan siap dijalankan. Dilarang keras menulis *placeholder*, `// ... kode lainnya`, `# TODO: isi logika di sini`, atau logika *mock* sementara.
 
-### 4. Delegasi Pencarian Aset Visual, Library, Motion, Desain, & Referensi Teknis ke Sub-Agents
+### 4. Delegasi Riset Desain, Aset Visual, Library, Motion, & Referensi Teknis ke Sub-Agents
 
-- **Selalu gunakan *sub-agents* untuk eksplorasi & pencarian referensi:** Sebelum menulis kode, memilih pustaka, membuat animasi kompleks, maupun merancang antarmuka, wajib delegasikan riset dan verifikasi kepada *sub-agents* khusus untuk seluruh kebutuhan berikut:
-  1. **Foto, gambar, ikon, & aset visual:** Mencari dan memverifikasi aset visual yang relevan dengan domain bisnis (memeriksa aset lokal yang sudah ada di repositori atau sumber valid berlisensi aman, bebas tautan rusak/*broken link*, beresolusi tepat, serta bukan foto stok generik yang asal tempel).
-  2. **Library, *package*, & dokumentasi resmi:** Memeriksa manifes dependensi yang sudah terpasang di proyek sesuai ekosistemnya (`package.json`, `requirements.txt`/`pyproject.toml`, `go.mod`, `Cargo.toml`, `composer.json`, `pom.xml`/`build.gradle`, `pubspec.yaml`, `Gemfile`, `*.csproj`, dsb.), memverifikasi API resmi sesuai versi *runtime* terpasang, serta meriset opsi *library* terbaik beserta status pemeliharaan dan keamanannya (bebas CVE) sebelum mengusulkan penambahan *package* baru kepada pengguna.
-  3. **Desain tampilan (UI/UX), pola *motion*/animasi, & standar SEO:** Membedah komponen dan *design tokens* eksisting di *codebase*, mencari pola atau komponen animasi siap pakai dari *library*/*registry* tepercaya sesuai *tech stack* proyek (misalnya *Motion / Framer Motion*, *GSAP*, *React Spring*, *Aceternity UI*, *Magic UI*, *Motion Primitives* di ekosistem web, atau *animation framework* bawaan pada *mobile*/*desktop*), memeriksa konfigurasi metadata/SEO (untuk web), serta meriset referensi produk berstandar industri.
-  4. **Pemetaan *codebase* & titik sinkronisasi:** Menelusuri keterkaitan antar-halaman/layar, menu, kontrak API, dan dependensi lintas modul tanpa membebani konteks kerja agen utama.
-- **Saring temuan desain & aset agar autentik, orisinal, & tidak identik:** Instruksikan *sub-agents* untuk menyingkirkan pola *template* klise buatan AI serta memastikan komposisi tata letak maupun foto/gambar yang dipilih terasa dirancang khusus untuk domain aplikasi (*bespoke & domain-authentic*), dan **tidak identik** dengan referensi mentah maupun antar-halaman/layar.
-- **Jaga kebersihan konteks utama:** Gunakan ringkasan terverifikasi dari *sub-agents* sebagai pijakan keputusan desain dan teknis sebelum menulis kode implementasi.
+- **Wajib jalankan *sub-agent* riset sebelum menulis kode:** Saat menerima tugas pembuatan halaman/layar baru, fitur baru, *redesign*, pemilihan pustaka, atau pembuatan animasi kompleks, *main agent* wajib mendelegasikan riset dan verifikasi kepada *sub-agents* di konteks terpisah terlebih dahulu untuk seluruh kebutuhan berikut:
+  1. **Riset referensi desain produk nyata & galeri kurasi (*Design Reference Discovery*):** Mengumpulkan referensi visual, pola *layout*, dan referensi komponen yang relevan dengan domain produk dari produk kelas dunia sejenis (misalnya *Linear*, *Stripe*, *Raycast*, *Vercel*, *Notion*) serta direktori desain terkurasi (seperti *Mobbin*, *Godly*, *Dribbble*, *Awwwards*, *Refero*, atau *Component Gallery*) guna memahami konvensi UX dan standar estetika terkini lintas platform (Web, Mobile, Desktop).
+  2. **Foto, gambar, ikon, & aset visual:** Mencari dan memverifikasi aset visual yang relevan dengan domain bisnis (memeriksa aset lokal yang sudah ada di repositori atau sumber valid berlisensi aman, bebas tautan rusak/*broken link*, beresolusi tepat, serta bukan foto stok generik yang asal tempel).
+  3. **Library, *package*, & dokumentasi resmi:** Memeriksa manifes dependensi yang sudah terpasang di proyek sesuai ekosistemnya (`package.json`, `requirements.txt`/`pyproject.toml`, `go.mod`, `Cargo.toml`, `composer.json`, `pom.xml`/`build.gradle`, `pubspec.yaml`, `Gemfile`, `*.csproj`, dsb.), memverifikasi API resmi sesuai versi *runtime* terpasang, serta meriset opsi *library* terbaik beserta status pemeliharaan dan keamanannya (bebas CVE) sebelum mengusulkan penambahan *package* baru kepada pengguna.
+  4. **Audit *Design System* lokal, pola *motion*, & standar SEO:** Membedah komponen dan *design tokens* eksisting di *codebase*, mencari pola/komponen animasi siap pakai dari *library*/*registry* tepercaya sesuai *tech stack* proyek (misalnya *Motion / Framer Motion*, *GSAP*, *React Spring*, *Aceternity UI*, *Magic UI*, *Motion Primitives* di ekosistem web, atau *animation framework* bawaan pada *mobile*/*desktop*), serta memeriksa konfigurasi metadata/SEO (untuk web).
+  5. **Pemetaan *codebase* & titik sinkronisasi:** Menelusuri keterkaitan antar-halaman/layar, menu, kontrak API, dan dependensi lintas modul.
+- **Ekstrak pola menjadi *Design Brief* ringkas (bukan menyalin mentah):** Instruksikan *sub-agent* untuk menyingkirkan pola *template* klise AI dan merangkum temuan desain dalam bentuk ***Design Brief* ringkas** (mencakup struktur *layout*, hierarki informasi, kombinasi tipografi, palet warna, dan ide *micro-interaction*), lalu adaptasikan ke dalam *design system* proyek agar tetap autentik, orisinal (*bespoke*), dan tidak identik dengan referensi mentah maupun antar-halaman/layar.
+- **Jaga konteks *main agent* tetap bersih:** Biarkan *sub-agent* melakukan pencarian panjang (*browsing* referensi, aset, & dokumentasi komponen) di konteks terpisah sehingga *main agent* hanya menerima intisari terverifikasi siap pakai tanpa memenuhi jendela konteks utama.
 
 ### 5. Pemetaan Konteks, Anti-Halusinasi, & Klarifikasi Wajib
 
@@ -97,8 +100,8 @@ Dalam setiap analisis, perencanaan, dan eksekusi teknis, agen wajib berpikir dan
 
 ### 10. Kriya UI/UX Presisi, Spesifikasi Terukur, Anti-Generic Visual Craft, & Motion 60fps (*Senior UI/UX*)
 
-- **Tetapkan arah estetika spesifik & cegah komposisi identik (*Aesthetic Direction & Anti-Cookie-Cutter*):**
-  - Sebelum menulis kode antarmuka, tentukan karakter visual (*aesthetic direction*) yang selaras dengan konteks domain produk dan *Design System* proyek (misalnya *editorial/Swiss grid*, *tactile brutalist*, *warm minimal*, atau *high-density pro tool*) dan terapkan secara konsisten.
+- **Tetapkan arah estetika spesifik dari *Design Brief* (*Aesthetic Direction & Anti-Cookie-Cutter*):**
+  - Berdasarkan *Design Brief* hasil riset *sub-agent*, tentukan karakter visual (*aesthetic direction*) yang selaras dengan konteks domain produk dan *Design System* proyek (misalnya *editorial/Swiss grid*, *tactile brutalist*, *warm minimal*, atau *high-density pro tool*) sebelum menulis kode antarmuka, dan terapkan secara konsisten.
   - Jangan menyalin referensi desain secara mentah (1:1) maupun mendaur ulang komposisi tata letak visual yang sama persis di setiap halaman/layar, bagian (*section*), atau fitur. Bedakan struktur *layout*, proporsi ruang, dan hierarki informasi pada tiap halaman/layar sesuai konteks data dan tujuan interaksi penggunanya—tetap satu bahasa desain, namun tidak pernah identik atau monoton.
 - **Berpikir berbasis sistem, komponen, & token terukur (*Component-First & Explicit Design Tokens*):**
   - Gunakan atau perluas komponen yang sudah konsisten di repositori (hasil eksplorasi *sub-agents*) sebelum membuat komponen baru.
