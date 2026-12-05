@@ -102,7 +102,7 @@ export default async function PostPage({ params }: { params: Promise<Params> }) 
               fill
               preload
               sizes="100vw"
-              className="-z-10 object-cover"
+              className="hero-drift -z-10 object-cover"
             />
           ) : null}
           {post.sampul ? (
@@ -119,7 +119,7 @@ export default async function PostPage({ params }: { params: Promise<Params> }) 
           />
 
           <div className="mx-auto w-full max-w-[820px] px-6 pb-12 pt-28 md:px-10 md:pb-16">
-            <nav aria-label="Breadcrumb">
+            <nav aria-label="Breadcrumb" className="reveal">
               <ol className="flex flex-wrap items-center gap-2 text-xs text-white/70">
                 <li>
                   <Link href="/" className="hover:text-white">
@@ -138,13 +138,13 @@ export default async function PostPage({ params }: { params: Promise<Params> }) 
                 </li>
               </ol>
             </nav>
-            <p className="mt-5 text-[11px] font-medium uppercase tracking-[0.22em] text-(--pub-copper-300)">
+            <p className="reveal mt-5 text-[11px] font-medium uppercase tracking-[0.22em] text-(--pub-copper-300)">
               {post.kategori}
             </p>
             <h1 className="mt-3 font-display text-[clamp(30px,4vw,48px)] leading-[1.12]">
               {post.judul}
             </h1>
-            <p className="mt-4 text-sm text-(--pub-text-on-dark-muted)">
+            <p className="reveal mt-4 text-sm text-(--pub-text-on-dark-muted)">
               {post.penulis} ·{" "}
               <time dateTime={post.tanggal}>{formatDate(post.tanggal)}</time> ·{" "}
               {readingTime(post)}
@@ -175,7 +175,7 @@ export default async function PostPage({ params }: { params: Promise<Params> }) 
             </aside>
           ) : null}
 
-          <article className="min-w-0 flex-1">
+          <article className="reveal-on-scroll min-w-0 flex-1">
             <div className="max-w-[680px] text-[17px] leading-[1.75] text-(--pub-text-on-light-muted)">
               {post.isi.length === 0 ? (
                 <>

@@ -119,7 +119,7 @@ export default async function StudioPage() {
         />
         <section className="on-dark relative bg-(--pub-ink-950) text-white">
           <div className="mx-auto grid w-full max-w-[1200px] items-center gap-10 px-6 pb-12 pt-28 md:grid-cols-[1.05fr_0.95fr] md:gap-14 md:px-10 md:pb-16 md:pt-36">
-            <div>
+            <div className="reveal">
               <nav aria-label="Breadcrumb">
                 <ol className="flex flex-wrap items-center gap-2 text-xs text-white/70">
                   <li>
@@ -156,7 +156,7 @@ export default async function StudioPage() {
                 fill
                 preload
                 sizes="(min-width: 768px) 45vw, 100vw"
-                className="object-cover"
+                className="hero-drift object-cover"
               />
               <div
                 aria-hidden="true"

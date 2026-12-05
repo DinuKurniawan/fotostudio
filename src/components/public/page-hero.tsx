@@ -36,10 +36,13 @@ type CopyProps = Pick<Props, "eyebrow" | "title" | "description" | "meta" | "cru
   large?: boolean;
 };
 
+/** Staggered entrance; each line lands a beat after the one above. */
+const beat = (ms: number) => ({ animationDelay: `${ms}ms` });
+
 function HeroCopy({ eyebrow, title, description, meta, crumbs, large }: CopyProps) {
   return (
     <>
-      <nav aria-label="Breadcrumb">
+      <nav aria-label="Breadcrumb" className="reveal" style={beat(0)}>
         <ol className="flex flex-wrap items-center gap-2 text-xs text-white/70">
           {crumbs.map((crumb, i) => (
             <li key={crumb.label} className="flex items-center gap-2">
@@ -58,7 +61,10 @@ function HeroCopy({ eyebrow, title, description, meta, crumbs, large }: CopyProp
         </ol>
       </nav>
 
-      <p className="mt-5 text-[11px] font-medium uppercase tracking-[0.22em] text-(--pub-copper-300)">
+      <p
+        className="reveal mt-5 text-[11px] font-medium uppercase tracking-[0.22em] text-(--pub-copper-300)"
+        style={beat(70)}
+      >
         {eyebrow}
       </p>
       <h1
@@ -71,14 +77,20 @@ function HeroCopy({ eyebrow, title, description, meta, crumbs, large }: CopyProp
         {title}
       </h1>
       <p
-        className={`text-[15px] leading-[1.65] text-(--pub-text-on-dark-muted) ${
+        className={`reveal text-[15px] leading-[1.65] text-(--pub-text-on-dark-muted) ${
           large ? "mt-6 max-w-[46ch]" : "mt-4 max-w-[62ch]"
         }`}
+        style={beat(190)}
       >
         {description}
       </p>
       {meta ? (
-        <p className="mt-4 text-[11px] uppercase tracking-[0.22em] text-white/55">{meta}</p>
+        <p
+          className="reveal mt-4 text-[11px] uppercase tracking-[0.22em] text-white/55"
+          style={beat(250)}
+        >
+          {meta}
+        </p>
       ) : null}
     </>
   );
@@ -134,7 +146,7 @@ export function PageHero({
             preload={i === 0}
             sizes="100vw"
             aria-hidden={i !== index}
-            className={`-z-10 object-cover object-[50%_35%] transition-opacity duration-(--dur-slow) motion-reduce:transition-none ${
+            className={`hero-drift -z-10 object-cover object-[50%_35%] transition-opacity duration-(--dur-slow) motion-reduce:transition-none ${
               i === index ? "opacity-100" : "opacity-0"
             }`}
           />
@@ -182,7 +194,7 @@ export function PageHero({
           fill
           preload
           sizes="100vw"
-          className="-z-10 object-cover"
+          className="hero-drift -z-10 object-cover"
         />
       ) : null}
       {fallbackSrc ? (

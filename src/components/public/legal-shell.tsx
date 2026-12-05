@@ -23,7 +23,7 @@ export function LegalShell({ doc }: { doc: LegalDoc }) {
       <main className="bg-(--pub-sand-50)">
         <div className="border-b border-(--pub-sand-200) bg-(--pub-ink-900) pb-14 pt-28 text-white md:pb-16 md:pt-36 print:bg-white print:text-(--pub-ink-900)">
           <div className="mx-auto w-full max-w-[1200px] px-6 md:px-10">
-            <nav aria-label="Breadcrumb">
+            <nav aria-label="Breadcrumb" className="reveal">
               <ol className="flex flex-wrap items-center gap-2 text-xs text-white/70 print:text-(--pub-ink-900)">
                 <li>
                   <Link href="/" className="hover:text-white">
@@ -39,10 +39,10 @@ export function LegalShell({ doc }: { doc: LegalDoc }) {
             <h1 className="mt-5 font-display text-[clamp(32px,4vw,48px)] leading-[1.1]">
               {doc.judul}
             </h1>
-            <p className="mt-3 max-w-[62ch] text-[15px] leading-[1.65] text-(--pub-text-on-dark-muted) print:text-(--pub-ink-900)">
+            <p className="reveal mt-3 max-w-[62ch] text-[15px] leading-[1.65] text-(--pub-text-on-dark-muted) print:text-(--pub-ink-900)">
               {doc.ringkas}
             </p>
-            <p className="mt-5 text-xs text-white/55 print:text-(--pub-ink-900)">Terakhir diperbarui: {doc.diperbarui}</p>
+            <p className="reveal mt-5 text-xs text-white/55 print:text-(--pub-ink-900)">Terakhir diperbarui: {doc.diperbarui}</p>
           </div>
         </div>
 
@@ -53,7 +53,7 @@ export function LegalShell({ doc }: { doc: LegalDoc }) {
             </div>
           </aside>
 
-          <article className="min-w-0 flex-1">
+          <article className="reveal-on-scroll min-w-0 flex-1">
             <div className="mb-8 print:hidden lg:hidden">
               <DocToc sections={doc.sections} />
             </div>

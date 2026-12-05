@@ -122,7 +122,7 @@ async function JobBody({ job }: { job: Job }) {
         />
       ) : null}
 
-      <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
+      <div className="reveal-on-scroll grid gap-12 lg:grid-cols-12 lg:gap-16">
         <article className="lg:col-span-7">
           {!open ? (
             <aside

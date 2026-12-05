@@ -32,7 +32,7 @@ export async function SiteFooter() {
   return (
     <>
       <footer className="on-dark bg-(--pub-ink-950) text-white/70">
-      <div className="mx-auto w-full max-w-[1200px] px-6 py-16 md:px-10 md:py-20">
+      <div className="reveal-on-scroll mx-auto w-full max-w-[1200px] px-6 py-16 md:px-10 md:py-20">
         <div className="grid gap-10 md:grid-cols-3 lg:grid-cols-5">
           <div>
             <Link href="/" className="inline-flex items-center gap-2.5">

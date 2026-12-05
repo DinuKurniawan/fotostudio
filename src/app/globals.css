@@ -149,6 +149,18 @@ html {
   }
   .reveal {
     animation: reveal-in var(--dur-reveal) cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: var(--reveal-delay, 0ms);
+  }
+  /* A slow settle on the hero photograph: barely visible frame to frame,
+     but the page stops feeling like a still. */
+  .hero-drift {
+    animation: hero-drift 16s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes hero-drift {
+  from {
+    transform: scale(1.06);
   }
 }
 

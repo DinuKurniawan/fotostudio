@@ -6,7 +6,6 @@ import { formatRupiah } from "@/lib/packages";
 import { getPublicCategories, getApprovedReviews, getPublicPackages, getPublicPhotos } from "@/lib/public/queries";
 import { getPublicHome, getPublicSiteProfile } from "@/lib/content-store";
 import { siteConfig } from "@/lib/site-config";
-import { RevealOnScroll } from "@/components/public/reveal-on-scroll";
 import { ShowreelButton } from "@/components/public/showreel";
 import { Testimonials } from "@/components/public/testimonials";
 import { EmptyState } from "@/components/public/empty-state";
@@ -101,7 +100,6 @@ export default async function HomePage() {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
         />
-        <RevealOnScroll />
 
         {/* 1 — HERO */}
         <section className="relative isolate flex min-h-[min(100svh,760px)] flex-col overflow-hidden bg-(--pub-ink-950) text-(--pub-text-on-dark) on-dark">
@@ -111,7 +109,7 @@ export default async function HomePage() {
             fill
             preload
             sizes="100vw"
-            className="-z-10 object-cover object-[76%_center] md:object-top"
+            className="-z-10 object-cover object-[76%_center] md:object-top hero-drift"
           />
           <div
             aria-hidden="true"
@@ -129,7 +127,7 @@ export default async function HomePage() {
           />
 
           <div className="mx-auto flex w-full max-w-[1200px] flex-1 items-center px-6 py-16 md:px-10 md:pr-24">
-            <div className="max-w-[560px]">
+            <div className="reveal max-w-[560px]">
               <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-(--pub-copper-300)">
                 {hero.eyebrow}
               </p>

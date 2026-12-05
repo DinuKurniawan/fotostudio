@@ -159,7 +159,7 @@ export default async function AboutPage() {
               </ol>
             </nav>
 
-            <div className="mt-6 grid gap-6 md:grid-cols-[1.15fr_0.85fr] md:items-end md:gap-14">
+            <div className="reveal mt-6 grid gap-6 md:grid-cols-[1.15fr_0.85fr] md:items-end md:gap-14">
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-(--pub-copper-300)">
                   {content.hero.eyebrow}
@@ -202,7 +202,7 @@ export default async function AboutPage() {
                   fill
                   preload
                   sizes="(min-width: 1200px) 1120px, 100vw"
-                  className="object-cover"
+                  className="hero-drift object-cover"
                 />
                 <div
                   aria-hidden="true"

@@ -16,7 +16,7 @@ export function PackageCard({ pkg }: { pkg: Package }) {
 
   return (
     <article
-      className={`relative flex w-full flex-col bg-white p-7 ${
+      className={`relative flex w-full flex-col bg-white p-7 transition-[transform,border-color] duration-300 ease-out hover:-translate-y-1 hover:border-(--pub-copper-500) ${
         popular ? "border-[1.5px] border-(--pub-copper-500)" : "border border-(--pub-sand-200)"
       }`}
     >

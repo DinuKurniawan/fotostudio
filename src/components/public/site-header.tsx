@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LenscraftMark } from "@/components/brand-mark";
+import { RevealOnScroll } from "./reveal-on-scroll";
 import { Close, Menu } from "./icons";
 
 const NAV = [
@@ -33,6 +34,7 @@ export function SiteHeader({ active }: { active?: string }) {
         solid ? "border-b border-white/10 bg-[rgba(14,13,12,.92)] backdrop-blur-[12px]" : ""
       }`}
     >
+      <RevealOnScroll />
       <div
         className={`mx-auto flex w-full max-w-[1200px] items-center justify-between gap-6 px-6 transition-[height] md:px-10 ${
           solid ? "h-[68px]" : "h-16 md:h-20"
