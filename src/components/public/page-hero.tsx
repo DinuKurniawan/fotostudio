@@ -2,12 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
 type Crumb = { label: string; href?: string };
 
 /** One portfolio category cover. */
-export type HeroSlide = { src: string; alt: string };
+export type HeroSlide = { src: string; alt: string; label?: string };
 
 type Props = {
   /** Omit when the database has no published photo: the ink background stays. */
@@ -21,15 +21,6 @@ type Props = {
   meta?: string;
   crumbs: Crumb[];
 };
-
-const ROTATE_MS = 6500;
-const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
-
-function subscribeReducedMotion(onChange: () => void) {
-  const query = window.matchMedia(REDUCE_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
 
 type CopyProps = Pick<Props, "eyebrow" | "title" | "description" | "meta" | "crumbs"> & {
   /** Homepage-scale type for the full-bleed carousel hero. */
@@ -96,7 +87,7 @@ function HeroCopy({ eyebrow, title, description, meta, crumbs, large }: CopyProp
   );
 }
 
-/** Inner-page hero. With several category covers it becomes a split, uncropped carousel. */
+/** Inner-page hero. A portfolio cover set becomes one cinematic cover with a manual selector. */
 export function PageHero({
   image,
   imageAlt,
@@ -108,66 +99,91 @@ export function PageHero({
   crumbs,
 }: Props) {
   const slides = images?.filter((slide) => slide.src) ?? [];
-  const carousel = slides.length > 1;
   const [index, setIndex] = useState(0);
-  const [hovered, setHovered] = useState(false);
-  const reduceMotion = useSyncExternalStore(
-    subscribeReducedMotion,
-    () => window.matchMedia(REDUCE_QUERY).matches,
-    () => false,
-  );
+  const active = slides[index] ?? slides[0];
 
-  useEffect(() => {
-    if (!carousel || hovered || reduceMotion) return;
-    const id = window.setInterval(() => {
-      setIndex((current) => (current + 1) % slides.length);
-    }, ROTATE_MS);
-    return () => window.clearInterval(id);
-  }, [carousel, hovered, reduceMotion, slides.length]);
-
-  if (carousel) {
+  if (active) {
+    const multiple = slides.length > 1;
     return (
       <section
-        role="group"
-        aria-roledescription="carousel"
-        aria-label="Foto pilihan dari setiap kategori portofolio"
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onFocusCapture={() => setHovered(true)}
-        onBlurCapture={() => setHovered(false)}
-        className="on-dark bg-(--pub-ink-950) text-white"
+        role={multiple ? "group" : undefined}
+        aria-roledescription={multiple ? "carousel" : undefined}
+        aria-label={multiple ? "Foto sampul kategori portofolio" : undefined}
+        className="on-dark relative isolate flex min-h-[clamp(440px,62svh,600px)] flex-col overflow-hidden bg-(--pub-ink-950) text-white"
       >
-        <div className="grid md:min-h-[100svh] md:grid-cols-[minmax(0,1fr)_auto]">
-          <div className="flex items-center px-6 py-16 pt-28 md:px-10 md:py-20">
-            <div className="w-full max-w-[560px]">
-              <HeroCopy
-                large
-                eyebrow={eyebrow}
-                title={title}
-                description={description}
-                meta={meta}
-                crumbs={crumbs}
-              />
-            </div>
+        {slides.map((slide, i) => (
+          <Image
+            key={slide.src}
+            src={slide.src}
+            alt={slide.alt}
+            fill
+            preload={i === 0}
+            sizes="100vw"
+            aria-hidden={i !== index}
+            className={`object-cover transition-opacity duration-700 ease-out ${
+              i === index ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        ))}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0"
+          style={{ background: "var(--pub-overlay-hero)" }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0"
+          style={{ background: "var(--pub-overlay-card)" }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-40"
+          style={{ background: "var(--pub-overlay-hero-top)" }}
+        />
+
+        <div className="relative z-10 mx-auto flex w-full max-w-[1200px] flex-1 flex-col justify-end px-6 pb-10 pt-28 md:px-10 md:pb-14">
+          <div className="max-w-[640px]">
+            <HeroCopy
+              large
+              eyebrow={eyebrow}
+              title={title}
+              description={description}
+              meta={meta}
+              crumbs={crumbs}
+            />
           </div>
 
-          {/* Fixed 2:3 frame: portrait covers fill it exactly, so no edge is cropped. */}
-          <div className="relative aspect-[2/3] w-full overflow-hidden md:aspect-[2/3] md:h-[100svh] md:w-auto md:border-l md:border-white/10">
-            {slides.map((slide, i) => (
-              <Image
-                key={slide.src}
-                src={slide.src}
-                alt={slide.alt}
-                fill
-                preload={i === 0}
-                sizes="(min-width: 768px) 40vw, 100vw"
-                aria-hidden={i !== index}
-                className={`object-cover transition-opacity duration-(--dur-slow) motion-reduce:transition-none ${
-                  i === index ? "opacity-100" : "opacity-0"
-                }`}
-              />
-            ))}
-          </div>
+          {multiple ? (
+            <div className="mt-7 flex flex-wrap items-end justify-between gap-4">
+              <p
+                className="text-[10px] uppercase tracking-[0.22em] text-white/55"
+                aria-live="polite"
+              >
+                {String(index + 1).padStart(2, "0")} /{" "}
+                {String(slides.length).padStart(2, "0")}
+                {active.label ? ` · ${active.label}` : ""}
+              </p>
+              <div className="flex items-center" role="group" aria-label="Pilih foto sampul">
+                {slides.map((slide, i) => (
+                  <button
+                    key={slide.src}
+                    type="button"
+                    onClick={() => setIndex(i)}
+                    aria-label={`Tampilkan ${slide.label ?? `foto ${i + 1}`}`}
+                    aria-current={i === index ? "true" : undefined}
+                    className="flex h-11 w-11 items-center justify-center"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`h-px w-7 transition-colors duration-200 ${
+                        i === index ? "bg-white" : "bg-white/35 hover:bg-white/70"
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
       </section>
     );

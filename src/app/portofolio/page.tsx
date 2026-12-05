@@ -44,14 +44,18 @@ export default async function PortfolioPage({
   ]);
   const tabs = categories.filter((category) => category.tampil);
   /** One slide per visible tab, in tab order. The cover picked in the dashboard
-   *  wins; otherwise fall back to a landscape photo from the feed. */
-  const heroImages = tabs.flatMap((category) => {
-    const chosen = covers[category.slug];
-    if (chosen) return [chosen];
-    const inCategory = photos.filter((photo) => photo.kategori === category.slug);
-    const cover = inCategory.find((photo) => photo.width >= photo.height) ?? inCategory[0];
-    return cover ? [{ src: cover.src, alt: cover.alt }] : [];
-  });
+   *  wins; otherwise fall back to a landscape photo from the feed. Legacy
+   *  galleries can reuse the same cover across categories, so slides are
+   *  deduplicated by src before they reach the hero. */
+  const heroImages = tabs
+    .flatMap((category) => {
+      const chosen = covers[category.slug];
+      if (chosen) return [{ ...chosen, label: category.tab }];
+      const inCategory = photos.filter((photo) => photo.kategori === category.slug);
+      const cover = inCategory.find((photo) => photo.width >= photo.height) ?? inCategory[0];
+      return cover ? [{ src: cover.src, alt: cover.alt, label: category.tab }] : [];
+    })
+    .filter((slide, i, all) => all.findIndex((item) => item.src === slide.src) === i);
 
   return (
     <>
@@ -62,6 +66,7 @@ export default async function PortfolioPage({
           eyebrow="Portofolio"
           title="Cerita yang kami abadikan"
           description="Telusuri kategori untuk melihat gaya, suasana, dan hasil akhir tiap sesi — lalu pesan gaya yang paling cocok untukmu."
+          meta={`${photos.length} karya · ${tabs.length} kategori`}
           crumbs={[{ label: "Beranda", href: "/" }, { label: "Portofolio" }]}
         />
         <Suspense

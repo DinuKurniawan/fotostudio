@@ -497,6 +497,7 @@ Format: **susunan seksi → latar → catatan layout.** Detail konten ada di pro
 ### 6.2 Portofolio `/portofolio` & `/portofolio/[kategori]`
 
 - PageHero → **filter sticky** → grid masonry (3/2/1–2 kolom, gap 16px) → "Muat lebih banyak".
+- Hero portofolio memakai satu cover penuh (`clamp(440px, 62svh, 600px)`) dengan teks di kiri-bawah; cover antar kategori dipilih manual lewat indikator di kanan-bawah, tanpa rotasi otomatis.
 - Latar `sand-50`; tidak ada elemen dekoratif agar fokus ke foto.
 - Hover foto: overlay gradien tipis + ikon perbesar; **tanpa** teks di atas foto kecuali kartu kategori.
 - Halaman kategori: hero sampul dengan jumlah foto → grid → blok "Paket untuk kategori ini" (latar `sand-100`) → CTA band.
