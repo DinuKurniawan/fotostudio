@@ -50,7 +50,7 @@ export function BarChart({
               ))}
             </div>
             <div className="relative flex min-w-0 items-end gap-2" style={{ height: chartHeight }}>
-              {data.map((point) => {
+              {data.map((point, index) => {
                 const pct = (point.pendapatan / ceiling) * 100;
                 return (
                   <div
@@ -59,8 +59,12 @@ export function BarChart({
                     title={`${point.label}: ${compactRp(point.pendapatan)}`}
                   >
                     <div
-                      className="w-full rounded-t-[6px]"
-                      style={{ height: `${pct}%`, background: "var(--dash-hatch-brand)" }}
+                      className="dash-grow-y w-full rounded-t-[6px]"
+                      style={{
+                        height: `${pct}%`,
+                        background: "var(--dash-hatch-brand)",
+                        animationDelay: `${index * 40}ms`,
+                      }}
                       aria-hidden="true"
                     />
                   </div>

@@ -41,7 +41,7 @@ export function ToastHost() {
         <div
           key={item.id}
           role={item.tone === "danger" ? "alert" : "status"}
-          className={`pointer-events-auto rounded-(--dash-radius-inner) border px-4 py-3 text-[14px] shadow-(--dash-shadow-pop) ${
+          className={`dash-toast pointer-events-auto rounded-(--dash-radius-inner) border px-4 py-3 text-[14px] shadow-(--dash-shadow-pop) ${
             item.tone === "danger"
               ? "border-(--dash-danger) bg-(--dash-danger-bg) text-(--dash-danger-text)"
               : "border-(--dash-border) bg-(--dash-surface) text-(--dash-ink)"
@@ -85,13 +85,13 @@ export function Modal({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-[60] grid place-items-center bg-(--dash-scrim) p-4"
+      className="dash-fade fixed inset-0 z-[60] grid place-items-center bg-(--dash-scrim) p-4"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
       <div
-        className={`w-full rounded-(--dash-radius-card) bg-(--dash-surface) p-6 shadow-(--dash-shadow-modal) ${
+        className={`dash-rise w-full rounded-(--dash-radius-card) bg-(--dash-surface) p-6 shadow-(--dash-shadow-modal) ${
           danger ? "max-w-[420px]" : "max-w-[560px]"
         }`}
       >
@@ -134,12 +134,12 @@ export function Drawer({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-[50] flex justify-end bg-(--dash-scrim)"
+      className="dash-fade fixed inset-0 z-[50] flex justify-end bg-(--dash-scrim)"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="flex h-full w-full max-w-[640px] flex-col bg-(--dash-surface) shadow-(--dash-shadow-modal)">
+      <div className="dash-slide-right flex h-full w-full max-w-[640px] flex-col bg-(--dash-surface) shadow-(--dash-shadow-modal)">
         <header className="sticky top-0 flex items-start justify-between gap-4 border-b border-(--dash-border) bg-(--dash-surface) px-6 py-5">
           <div>
             <h2 className="text-[20px] font-semibold leading-7 text-(--dash-ink)">{title}</h2>

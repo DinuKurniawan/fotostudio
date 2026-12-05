@@ -136,7 +136,7 @@ export function DashboardShell({
   const canSettings = allowed.includes("settings");
 
   return (
-    <div className="min-h-dvh bg-(--dash-bg) lg:p-6">
+    <div data-dash className="min-h-dvh bg-(--dash-bg) lg:p-6">
       <div className="mx-auto flex min-h-dvh max-w-[1440px] flex-col rounded-none bg-(--dash-surface) p-4 sm:p-6 lg:min-h-[calc(100dvh-48px)] lg:overflow-clip lg:rounded-(--dash-radius-shell)">
         <a href="#dash-main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[70] focus:rounded-(--dash-radius-pill) focus:bg-(--dash-ink) focus:px-4 focus:py-2 focus:text-white">
           Lewati ke konten utama
@@ -197,7 +197,7 @@ export function DashboardShell({
                   ) : null}
                 </button>
                 {bell ? (
-                  <div role="menu" className="fixed right-4 top-24 z-[40] w-64 rounded-(--dash-radius-inner) bg-(--dash-surface) p-2 shadow-(--dash-shadow-pop) sm:absolute sm:right-0 sm:top-[calc(100%+8px)]">
+                  <div role="menu" className="dash-pop fixed right-4 top-24 z-[40] w-64 rounded-(--dash-radius-inner) bg-(--dash-surface) p-2 shadow-(--dash-shadow-pop) sm:absolute sm:right-0 sm:top-[calc(100%+8px)]">
                     {alertCount === 0 ? (
                       <p className="px-3 py-2 text-[13px] text-(--dash-text-secondary)">Tidak ada notifikasi baru.</p>
                     ) : (
@@ -275,7 +275,7 @@ export function DashboardShell({
             </button>
 
             {menu ? (
-              <div role="menu" className="absolute right-0 top-[calc(100%+8px)] z-[40] w-56 rounded-(--dash-radius-inner) bg-(--dash-surface) p-2 shadow-(--dash-shadow-pop)">
+              <div role="menu" className="dash-pop absolute right-0 top-[calc(100%+8px)] z-[40] w-56 rounded-(--dash-radius-inner) bg-(--dash-surface) p-2 shadow-(--dash-shadow-pop)">
                 <p className="px-3 py-2 text-[12px] text-(--dash-text-secondary)">{ROLE_LABEL[user.role]}</p>
                 {canSettings ? (
                   <Link role="menuitem" href="/dashboard/settings" onClick={() => setMenu(false)} className="flex h-10 items-center rounded-[10px] px-3 text-[14px] text-(--dash-ink) hover:bg-(--dash-surface-muted)">
@@ -332,9 +332,9 @@ export function DashboardShell({
 
       {/* Mobile drawer */}
       {drawer ? (
-        <div className="fixed inset-0 z-[50] bg-(--dash-scrim) lg:hidden" onClick={() => setDrawer(false)}>
+        <div className="dash-fade fixed inset-0 z-[50] bg-(--dash-scrim) lg:hidden" onClick={() => setDrawer(false)}>
           <div
-            className="ml-auto flex h-full w-[min(88vw,320px)] flex-col bg-(--dash-surface) p-5"
+            className="dash-slide-right ml-auto flex h-full w-[min(88vw,320px)] flex-col bg-(--dash-surface) p-5"
             onClick={(event) => event.stopPropagation()}
             role="dialog"
             aria-modal="true"
