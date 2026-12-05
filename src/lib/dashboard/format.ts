@@ -36,6 +36,15 @@ export const INVOICE_STATUS = {
   VOID: { label: "Void", tone: "neutral" },
 } as const satisfies Record<string, { label: string; tone: Tone }>;
 
+export const PAYMENT_METHOD_LABEL = {
+  TRANSFER: "Transfer",
+  CASH: "Tunai",
+  VA: "Virtual Account",
+  EWALLET: "E-wallet",
+  QRIS: "QRIS",
+  CARD: "Kartu",
+} as const satisfies Record<string, string>;
+
 export const MESSAGE_STATUS = {
   NEW: { label: "Baru", tone: "info" },
   READ: { label: "Dibaca", tone: "neutral" },

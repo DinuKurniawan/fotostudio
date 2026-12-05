@@ -65,6 +65,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               orderBy: { createdAt: "desc" },
               take: 8,
               select: {
+                id: true,
                 nomor: true,
                 total: true,
                 terbayar: true,
@@ -119,7 +120,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         id: invoice.nomor,
         title: `${invoice.nomor} · ${invoice.booking.nama}`,
         detail: `${invoice.booking.kode} · sisa ${rp(invoice.total - invoice.terbayar)}`,
-        href: "/dashboard/payments",
+        href: `/dashboard/payments/${invoice.id}`,
       })),
     },
     {

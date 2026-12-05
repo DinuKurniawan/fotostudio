@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import type { BookingStatus } from "@/generated/prisma/enums";
-import { BOOKING_FLOW, BOOKING_STATUS } from "@/lib/dashboard/format";
+import { BOOKING_FLOW, BOOKING_STATUS, rp } from "@/lib/dashboard/format";
 import { recordPayment, setBookingStatus } from "@/lib/dashboard/actions";
 import { toast } from "@/components/dashboard/overlay";
 
@@ -62,15 +62,19 @@ export function PaymentForm({ kode, remaining }: { kode: string; remaining: numb
       className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        const formData = new FormData(event.currentTarget);
+        const form = event.currentTarget;
+        const formData = new FormData(form);
         formData.set("kode", kode);
         start(async () => {
           try {
             await recordPayment(formData);
             toast("success", "Pembayaran tercatat");
-            (event.target as HTMLFormElement).reset();
-          } catch {
-            toast("danger", "Gagal mencatat pembayaran. Periksa jumlah lalu coba lagi.");
+            form.reset();
+          } catch (error) {
+            toast(
+              "danger",
+              error instanceof Error ? error.message : "Gagal mencatat pembayaran. Periksa jumlah lalu coba lagi.",
+            );
           }
         });
       }}
@@ -81,10 +85,18 @@ export function PaymentForm({ kode, remaining }: { kode: string; remaining: numb
           name="jumlah"
           type="number"
           min={1}
-          defaultValue={remaining || undefined}
+          max={remaining > 0 ? remaining : undefined}
+          step={1}
+          defaultValue={remaining > 0 ? remaining : undefined}
           required
+          aria-describedby="payment-remaining"
           className="tabular h-11 rounded-(--dash-radius-inner) bg-(--dash-surface-muted) px-4 text-right text-[14px] text-(--dash-ink) outline-none focus:ring-2 focus:ring-(--dash-ink)"
         />
+        <span id="payment-remaining" className="text-[12px] leading-5 text-(--dash-text-tertiary)">
+          {remaining > 0
+            ? `Sisa tagihan ${rp(remaining)}. Nominal tidak boleh melebihi sisa.`
+            : "Booking ini sudah lunas; pembayaran tambahan tidak diperlukan."}
+        </span>
       </label>
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1.5">
@@ -95,6 +107,7 @@ export function PaymentForm({ kode, remaining }: { kode: string; remaining: numb
             <option value="VA">Virtual Account</option>
             <option value="EWALLET">E-wallet</option>
             <option value="QRIS">QRIS</option>
+            <option value="CARD">Kartu</option>
           </select>
         </label>
         <label className="flex flex-col gap-1.5">
@@ -114,7 +127,7 @@ export function PaymentForm({ kode, remaining }: { kode: string; remaining: numb
       </label>
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending || remaining <= 0}
         className="h-11 rounded-(--dash-radius-pill) bg-(--dash-ink) text-[14px] font-medium text-(--dash-surface) disabled:opacity-50"
       >
         {pending ? "Menyimpan…" : "Catat pembayaran"}

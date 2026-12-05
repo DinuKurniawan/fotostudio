@@ -36,7 +36,7 @@ export type BookingRow = {
   status: string;
   paymentStatus: string;
   createdAt: string;
-  invoice: { nomor: string; status: string; jatuhTempo: string } | null;
+  invoice: { id: string; nomor: string; status: string; jatuhTempo: string } | null;
 };
 
 type Summary = { count: number; value: number; dp: number; paid: number; outstanding: number };
@@ -394,9 +394,18 @@ export function BookingToolbar({
                       <td className="tabular h-[64px] px-3 text-right">{rp(booking.total)}</td>
                       <td className="h-[64px] px-3">
                         <StatusDot tone={payment.tone}>{payment.label}</StatusDot>
-                        <span className={`mt-1 block text-[11px] ${invoice?.tone === "danger" ? "text-(--dash-danger-text)" : "text-(--dash-text-secondary)"}`}>
-                          {invoice ? `${invoice.label} · ${booking.invoice?.nomor}` : "Tanpa invoice"}
-                        </span>
+                        {booking.invoice ? (
+                          <Link
+                            href={`/dashboard/payments/${booking.invoice.id}`}
+                            className={`mt-1 block text-[11px] hover:underline ${
+                              invoice?.tone === "danger" ? "text-(--dash-danger-text)" : "text-(--dash-text-secondary)"
+                            }`}
+                          >
+                            {invoice?.label} · {booking.invoice.nomor}
+                          </Link>
+                        ) : (
+                          <span className="mt-1 block text-[11px] text-(--dash-text-secondary)">Tanpa invoice</span>
+                        )}
                       </td>
                       <td className="h-[64px] px-3">
                         <Badge tone={status.tone}>{status.label}</Badge>
@@ -446,8 +455,12 @@ export function BookingToolbar({
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <StatusDot tone={payment.tone}>{payment.label}</StatusDot>
-                    {invoice ? (
-                      <Badge tone={invoice.tone}>{invoice.label} · {booking.invoice?.nomor}</Badge>
+                    {booking.invoice ? (
+                      <Link href={`/dashboard/payments/${booking.invoice.id}`}>
+                        <Badge tone={invoice?.tone ?? "neutral"}>
+                          {invoice?.label} · {booking.invoice.nomor}
+                        </Badge>
+                      </Link>
                     ) : (
                       <span className="text-[12px] text-(--dash-text-tertiary)">Tanpa invoice</span>
                     )}

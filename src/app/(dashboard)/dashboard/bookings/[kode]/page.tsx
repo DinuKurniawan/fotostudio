@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireScope, getBooking } from "@/lib/dashboard/queries";
 import { rp, formatLongDate, relativeTime, BOOKING_STATUS, PAYMENT_STATUS, INVOICE_STATUS, categoryMeta } from "@/lib/dashboard/format";
+import { effectiveInvoiceStatus } from "@/lib/dashboard/receivables";
 import { Badge, Card, PageHeader, StatCard } from "@/components/dashboard/ui";
 import { IconArrowRight, IconChevronLeft } from "@/components/dashboard/icons";
 import { ROOMS } from "@/lib/booking";
@@ -21,9 +22,9 @@ export default async function BookingDetailPage({ params }: PageProps<"/dashboar
   const paid = booking.payments.reduce((sum, item) => sum + item.jumlah, 0);
   const remaining = Math.max(0, booking.total - paid);
   const invoiceStatus = booking.invoice
-    ? booking.invoice.status === "SENT" && booking.invoice.jatuhTempo < new Date()
-      ? INVOICE_STATUS.OVERDUE
-      : INVOICE_STATUS[booking.invoice.status]
+    ? INVOICE_STATUS[
+        effectiveInvoiceStatus(booking.invoice.status, booking.invoice.jatuhTempo) as keyof typeof INVOICE_STATUS
+      ]
     : null;
 
   return (
@@ -155,12 +156,15 @@ export default async function BookingDetailPage({ params }: PageProps<"/dashboar
               </div>
 
               {booking.invoice && invoiceStatus ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] bg-(--dash-surface-muted) px-4 py-3 text-[13px]">
+                <Link
+                  href={`/dashboard/payments/${booking.invoice.id}`}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] bg-(--dash-surface-muted) px-4 py-3 text-[13px] hover:bg-(--dash-surface-sunken)"
+                >
                   <span className="text-(--dash-text-secondary)">
                     Invoice <span className="tabular text-(--dash-ink)">{booking.invoice.nomor}</span>
                   </span>
                   <Badge tone={invoiceStatus.tone}>{invoiceStatus.label}</Badge>
-                </div>
+                </Link>
               ) : (
                 <p className="text-center text-[12px] text-(--dash-text-tertiary)">
                   Belum ada invoice. Buat dari halaman Pembayaran.

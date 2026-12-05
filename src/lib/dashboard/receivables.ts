@@ -18,6 +18,18 @@ export function invoiceRemaining(invoice: Pick<InvoiceAgingInput, "total" | "ter
   return Math.max(0, invoice.total - invoice.terbayar);
 }
 
+/** An unpaid invoice whose due date has passed reads as OVERDUE everywhere —
+ *  the list, the booking detail, and the filters all call this one function.
+ *  A DRAFT invoice was never handed to the client, so it stays DRAFT. */
+export function effectiveInvoiceStatus(
+  status: string,
+  jatuhTempo: Date | string,
+  now = new Date(),
+): string {
+  if (status !== "SENT") return status;
+  return new Date(jatuhTempo) < now ? "OVERDUE" : status;
+}
+
 /** Receivables by how long the due date has passed. PAID and VOID invoices are
  *  excluded, so the buckets always add up to the outstanding total. */
 export function invoiceAging(invoices: InvoiceAgingInput[], now = new Date()): InvoiceAging {

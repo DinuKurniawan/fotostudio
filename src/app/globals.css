@@ -304,3 +304,53 @@ dialog::backdrop {
      and footer. The 10mm breathing room moves to the calendar wrapper above. */
   margin: 0;
 }
+
+/* Invoice print: the document alone, on A4 portrait. */
+@media print {
+  body:has([data-print="invoice"]) {
+    background: #fff;
+    --dash-bg: #fff;
+    --dash-surface: #fff;
+    --dash-surface-muted: #f4f4f0;
+    --dash-surface-sunken: #eaeae6;
+    --dash-border: #cdcdc7;
+    --dash-border-strong: #8a8a83;
+    --dash-ink: #16160f;
+    --dash-text-secondary: #4a4a44;
+    --dash-text-tertiary: #6d6d66;
+  }
+
+  /* Same chrome rule as the calendar: the shell's header/nav stay off paper. */
+  body:has([data-print="invoice"]) :is(header, nav, [aria-modal="true"]) {
+    display: none !important;
+  }
+
+  body:has([data-print="invoice"]) div:has(#dash-main) {
+    min-height: 0 !important;
+    max-width: none !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    overflow: visible !important;
+  }
+
+  body:has([data-print="invoice"]) #dash-main {
+    padding-bottom: 0 !important;
+  }
+
+  body:has([data-print="invoice"]) [data-print="invoice"] {
+    border: 0 !important;
+    padding: 0 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  body:has([data-print="invoice"]) [data-print="invoice"] tr {
+    break-inside: avoid;
+  }
+}
+
+@page invoice {
+  size: A4 portrait;
+  margin: 16mm;
+}
