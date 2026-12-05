@@ -41,6 +41,7 @@ const PRIMARY: NavItem[] = [
   { href: "/dashboard/manage", label: "Manage", icon: <IconLayers /> },
   { href: "/dashboard/payments", label: "Pembayaran", icon: <IconFile /> },
   { href: "/dashboard/reports", label: "Reports", icon: <IconChart /> },
+  { href: "/dashboard/notifications", label: "Notifikasi", icon: <IconBell /> },
 ];
 
 const SCOPES: Record<string, string> = {
@@ -52,6 +53,7 @@ const SCOPES: Record<string, string> = {
   "/dashboard/manage": "manage",
   "/dashboard/payments": "payments",
   "/dashboard/reports": "reports",
+  "/dashboard/notifications": "inbox",
   "/dashboard/settings": "settings",
 };
 

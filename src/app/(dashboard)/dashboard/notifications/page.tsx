@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function NotificationsPage() {
-  const user = await requireScope("overview");
+  const user = await requireScope("inbox");
   const sections = await listNotifications(user.role, user.id);
   const total = sections.reduce((sum, section) => sum + section.count, 0);
 
