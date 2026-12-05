@@ -135,47 +135,38 @@ export function PageHero({
         onMouseLeave={() => setHovered(false)}
         onFocusCapture={() => setHovered(true)}
         onBlurCapture={() => setHovered(false)}
-        className="on-dark relative isolate flex min-h-[min(100svh,760px)] items-center overflow-hidden bg-(--pub-ink-950) text-white"
+        className="on-dark bg-(--pub-ink-950) text-white"
       >
-        {slides.map((slide, i) => (
-          <Image
-            key={slide.src}
-            src={slide.src}
-            alt={slide.alt}
-            fill
-            preload={i === 0}
-            sizes="100vw"
-            aria-hidden={i !== index}
-            className={`hero-drift -z-10 object-cover object-[50%_35%] transition-opacity duration-(--dur-slow) motion-reduce:transition-none ${
-              i === index ? "opacity-100" : "opacity-0"
-            }`}
-          />
-        ))}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 -z-10"
-          style={{ background: "var(--pub-overlay-hero)" }}
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 -z-10 bg-(--pub-ink-950)/50 md:bg-transparent"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-x-0 top-0 -z-10 h-1/3"
-          style={{ background: "var(--pub-overlay-hero-top)" }}
-        />
+        <div className="grid md:min-h-[100svh] md:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="flex items-center px-6 py-16 pt-28 md:px-10 md:py-20">
+            <div className="w-full max-w-[560px]">
+              <HeroCopy
+                large
+                eyebrow={eyebrow}
+                title={title}
+                description={description}
+                meta={meta}
+                crumbs={crumbs}
+              />
+            </div>
+          </div>
 
-        <div className="mx-auto flex w-full max-w-[1200px] flex-1 items-center px-6 py-16 md:px-10 md:pr-24">
-          <div className="max-w-[560px]">
-            <HeroCopy
-              large
-              eyebrow={eyebrow}
-              title={title}
-              description={description}
-              meta={meta}
-              crumbs={crumbs}
-            />
+          {/* Fixed 2:3 frame: portrait covers fill it exactly, so no edge is cropped. */}
+          <div className="relative aspect-[2/3] w-full overflow-hidden md:aspect-[2/3] md:h-[100svh] md:w-auto md:border-l md:border-white/10">
+            {slides.map((slide, i) => (
+              <Image
+                key={slide.src}
+                src={slide.src}
+                alt={slide.alt}
+                fill
+                preload={i === 0}
+                sizes="(min-width: 768px) 40vw, 100vw"
+                aria-hidden={i !== index}
+                className={`object-cover transition-opacity duration-(--dur-slow) motion-reduce:transition-none ${
+                  i === index ? "opacity-100" : "opacity-0"
+                }`}
+              />
+            ))}
           </div>
         </div>
       </section>
