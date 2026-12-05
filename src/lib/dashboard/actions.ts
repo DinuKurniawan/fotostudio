@@ -387,6 +387,7 @@ export async function createManualBooking(formData: FormData) {
             total,
             dp,
             catatan: String(formData.get("catatan") ?? "").trim() || null,
+            sumber: "manual",
           },
         });
       }, SLOT_TX_OPTIONS);

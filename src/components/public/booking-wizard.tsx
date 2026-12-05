@@ -19,6 +19,20 @@ type Step = 1 | 2 | 3 | 4 | 5;
 
 const STEPS = ["Paket", "Jadwal", "Data", "Konfirmasi", "Selesai"] as const;
 
+/** First-touch source for the reports: explicit `utm_source`, else the external
+ *  referrer host. Same-origin referrers are not a source. */
+function inquirySource(): string {
+  const utm = new URLSearchParams(window.location.search).get("utm_source");
+  if (utm) return utm;
+  try {
+    const host = document.referrer ? new URL(document.referrer).hostname : "";
+    if (host && host !== window.location.hostname) return host;
+  } catch {
+    // A malformed referrer means no usable source.
+  }
+  return "langsung";
+}
+
 type Confirmation = {
   kode: string;
   tanggal: string;
@@ -274,6 +288,7 @@ export function BookingWizard({
           jumlahOrang: Number(jumlahOrang),
           catatan,
           kodePromo,
+          sumber: inquirySource(),
           setuju: setuju ? "ya" : "tidak",
           turnstileToken,
         }),

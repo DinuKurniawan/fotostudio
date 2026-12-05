@@ -35,7 +35,8 @@ export function parseInvoiceFilters(
     q: first(params.q).slice(0, 80),
     status: FILTERABLE_STATUS.includes(status) ? status : "",
     urut: INVOICE_SORTS.includes(sort as InvoiceSort) ? (sort as InvoiceSort) : "createdAt",
-    arah: direction === "asc" ? "asc" : "desc",
+    // A rejected sort field must not leave its direction behind.
+    arah: INVOICE_SORTS.includes(sort as InvoiceSort) && direction === "asc" ? "asc" : "desc",
     page: Number.isFinite(page) && page > 0 ? Math.min(page, 10_000) : 1,
   };
 }

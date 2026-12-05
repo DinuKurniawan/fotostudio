@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   computeAvailability,
+  normaliseSumber,
   occupiedStarts,
   priceOf,
   rescheduleBlockedReason,
@@ -91,4 +92,14 @@ test("reschedule needs an active booking and at least 48 hours", () => {  // Ses
 test("deposit is 30% of the total", () => {
   const price = priceOf({ harga: 6_500_000 } as never, 0);
   assert.deepEqual(price, { total: 6_500_000, dp: 1_950_000, sisa: 4_550_000 });
+});
+
+test("inquiry source becomes a stable report token", () => {
+  assert.equal(normaliseSumber("Instagram"), "instagram");
+  assert.equal(normaliseSumber("  Instagram Ads  "), "instagram-ads");
+  assert.equal(normaliseSumber("https://www.tiktok.com/@studio?utm_source=ig"), "tiktok.com");
+  assert.equal(normaliseSumber("www.google.com"), "google.com");
+  assert.equal(normaliseSumber(""), "langsung");
+  assert.equal(normaliseSumber("??? "), "langsung");
+  assert.equal(normaliseSumber("x".repeat(80)).length, 40);
 });

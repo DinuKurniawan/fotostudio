@@ -6,7 +6,15 @@ type Point = { label: string; pendapatan: number };
 /** Monthly revenue bars — DESIGN-DASHBOARD.md §4.7. Inline SVG-free: the data is
  *  a dozen rectangles. Values are also available as a table, since a hover
  *  title is useless on touch and invisible to screen readers. */
-export function BarChart({ data, height = 220 }: { data: Point[]; height?: number }) {
+export function BarChart({
+  data,
+  height = 220,
+  title = "Pendapatan per bulan",
+}: {
+  data: Point[];
+  height?: number;
+  title?: string;
+}) {
   const max = Math.max(1, ...data.map((point) => point.pendapatan));
   const ceiling = Math.ceil(max / 1_000_000) * 1_000_000 || 1_000_000;
   const ticks = [ceiling, ceiling * 0.75, ceiling * 0.5, ceiling * 0.25, 0];
@@ -26,7 +34,7 @@ export function BarChart({ data, height = 220 }: { data: Point[]; height?: numbe
 
   return (
     <div className="flex flex-col">
-      <div role="img" aria-label={`Grafik pendapatan ${data.length} bulan terakhir`}>
+      <div role="img" aria-label={`${title}, ${data.length} periode`}>
         <div className="flex min-w-0 gap-3">
           <div className="flex flex-col justify-between whitespace-nowrap pb-7 text-right text-[12px] text-(--dash-text-tertiary)">
             {ticks.map((tick) => (
@@ -69,17 +77,17 @@ export function BarChart({ data, height = 220 }: { data: Point[]; height?: numbe
           </div>
         </div>
         <p className="mt-2 text-right text-[12px] text-(--dash-text-secondary)">
-          Pendapatan per bulan
+          {title}
         </p>
       </div>
 
       <details className="mt-3 border-t border-(--dash-border) pt-3">
         <summary className="cursor-pointer text-[12px] font-medium text-(--dash-brand-700) marker:text-(--dash-text-tertiary)">
-          Lihat nilai per bulan
+          Lihat nilai per periode
         </summary>
         <div className="mt-2 max-h-60 overflow-auto">
           <table className="w-full text-left text-[12px]">
-            <caption className="sr-only">Pendapatan per bulan</caption>
+            <caption className="sr-only">{title}</caption>
             <thead>
               <tr className="text-(--dash-text-tertiary)">
                 <th scope="col" className="py-1 font-medium">Bulan</th>
@@ -160,6 +168,107 @@ export function DonutChart({
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** Booking count over time. Inline SVG rather than a chart package: the series
+ *  is already bucketed by the report query. Values stay available as a table. */
+export function LineChart({
+  data,
+  label = "Booking",
+  height = 200,
+}: {
+  data: { label: string; value: number }[];
+  label?: string;
+  height?: number;
+}) {
+  const empty = data.length === 0 || data.every((point) => point.value === 0);
+  if (empty) {
+    return (
+      <div className="flex flex-col items-center justify-center rounded-(--dash-radius-inner) bg-(--dash-surface-muted) px-6 py-12 text-center">
+        <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-(--dash-surface) text-(--dash-text-tertiary)">
+          <IconChart size={22} />
+        </span>
+        <p className="mt-3 text-[13px] text-(--dash-text-secondary)">Belum ada data untuk periode ini.</p>
+      </div>
+    );
+  }
+
+  const width = 600;
+  const padding = 12;
+  const max = Math.max(1, ...data.map((point) => point.value));
+  const step = data.length > 1 ? (width - padding * 2) / (data.length - 1) : 0;
+  const points = data.map((point, index) => ({
+    x: data.length === 1 ? width / 2 : padding + index * step,
+    y: padding + (1 - point.value / max) * (height - padding * 2),
+  }));
+  const path = points
+    .map((point, index) => `${index === 0 ? "M" : "L"}${point.x.toFixed(1)} ${point.y.toFixed(1)}`)
+    .join(" ");
+  const area = `${path} L${points[points.length - 1]!.x.toFixed(1)} ${height - padding} L${points[0]!.x.toFixed(1)} ${height - padding} Z`;
+  const labelEvery = Math.max(1, Math.ceil(data.length / 8));
+
+  return (
+    <div className="flex flex-col">
+      <div role="img" aria-label={`${label} per periode, maksimum ${max}`}>
+        <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className="w-full" style={{ height }}>
+          {[0, 0.25, 0.5, 0.75, 1].map((ratio) => (
+            <line
+              key={ratio}
+              x1={0}
+              x2={width}
+              y1={padding + ratio * (height - padding * 2)}
+              y2={padding + ratio * (height - padding * 2)}
+              stroke="var(--dash-border)"
+              strokeDasharray="4 4"
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+          <path d={area} fill="var(--dash-brand-50)" />
+          <path
+            d={path}
+            fill="none"
+            stroke="var(--dash-brand-500)"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+      </div>
+      <div aria-hidden="true" className="mt-2 flex gap-2 text-center text-[12px] text-(--dash-text-tertiary)">
+        {data.map((point, index) => (
+          <span key={`${point.label}-${index}`} className="min-w-0 flex-1 truncate">
+            {index % labelEvery === 0 ? point.label : ""}
+          </span>
+        ))}
+      </div>
+
+      <details className="mt-3 border-t border-(--dash-border) pt-3">
+        <summary className="cursor-pointer text-[12px] font-medium text-(--dash-brand-700) marker:text-(--dash-text-tertiary)">
+          Lihat nilai per periode
+        </summary>
+        <div className="mt-2 max-h-60 overflow-auto">
+          <table className="w-full text-left text-[12px]">
+            <caption className="sr-only">{label} per periode</caption>
+            <thead>
+              <tr className="text-(--dash-text-tertiary)">
+                <th scope="col" className="py-1 font-medium">Periode</th>
+                <th scope="col" className="py-1 text-right font-medium">{label}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-(--dash-border)">
+              {data.map((point, index) => (
+                <tr key={`${point.label}-${index}`}>
+                  <th scope="row" className="py-1.5 font-normal text-(--dash-text-secondary)">{point.label}</th>
+                  <td className="tabular py-1.5 text-right text-(--dash-ink)">{point.value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </div>
   );
 }

@@ -230,10 +230,30 @@ export const bookingFormSchema = requestSchema.extend({
     .max(BOOKING_CONFIG.maxPeople, `Maksimal ${BOOKING_CONFIG.maxPeople} orang.`),
   catatan: z.string().trim().max(1000).optional().default(""),
   kodePromo: z.string().trim().max(40).optional().default(""),
+  sumber: z.string().trim().max(120).optional(),
   setuju: z.literal("ya", "Persetujuan Syarat & Ketentuan wajib."),
   turnstileToken: z.string().optional().default(""),
   honeypot: z.string().max(200).optional().default(""),
 });
+
+/** A stable report token: `utm_source`, a referrer hostname, or `langsung`.
+ *  Free text is slugged so a campaign name cannot pollute the report. */
+export function normaliseSumber(value: unknown): string {
+  let candidate = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (/^https?:\/\//.test(candidate)) {
+    try {
+      candidate = new URL(candidate).hostname;
+    } catch {
+      return "langsung";
+    }
+  }
+  candidate = candidate
+    .replace(/^www\./, "")
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+  return candidate || "langsung";
+}
 
 export type BookingFormInput = z.infer<typeof bookingFormSchema>;
 

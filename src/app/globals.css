@@ -354,3 +354,60 @@ dialog::backdrop {
   size: A4 portrait;
   margin: 16mm;
 }
+
+/* Report print: the whole report on landscape A4, chrome and filters removed. */
+@media print {
+  body:has([data-print="report"]) {
+    page: report;
+    background: #fff;
+    --dash-bg: #fff;
+    --dash-surface: #fff;
+    --dash-surface-muted: #f4f4f0;
+    --dash-surface-sunken: #eaeae6;
+    --dash-border: #cdcdc7;
+    --dash-border-strong: #8a8a83;
+    --dash-ink: #16160f;
+    --dash-text-secondary: #4a4a44;
+    --dash-text-tertiary: #6d6d66;
+  }
+
+  /* Hide the shell chrome only: card titles are <header> inside #dash-main. */
+  body:has([data-print="report"]) :is(header, nav, [aria-modal="true"]):not(#dash-main *) {
+    display: none !important;
+  }
+
+  body:has([data-print="report"]) div:has(#dash-main) {
+    min-height: 0 !important;
+    max-width: none !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    overflow: visible !important;
+  }
+
+  body:has([data-print="report"]) #dash-main {
+    padding-bottom: 0 !important;
+  }
+
+  body:has([data-print="report"]) [data-print="report"] {
+    padding: 10mm;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  body:has([data-print="report"]) section,
+  body:has([data-print="report"]) tr {
+    break-inside: avoid;
+  }
+
+  body:has([data-print="report"]) a {
+    text-decoration: none !important;
+  }
+}
+
+@page report {
+  size: A4 landscape;
+  /* 10mm breathing room lives on the report wrapper, like the calendar. */
+  margin: 0;
+}
+

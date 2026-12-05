@@ -26,6 +26,18 @@ export type CreateResult =
       conflict?: { slots: string[] };
     };
 
+/** The booking page URL is the POST referrer, so a missing client token can
+ *  still recover `?utm_source=` on the same origin. */
+function sourceFromReferer(request: Request): string {
+  const referer = request.headers.get("referer");
+  if (!referer) return "langsung";
+  try {
+    return new URL(referer).searchParams.get("utm_source") ?? "langsung";
+  } catch {
+    return "langsung";
+  }
+}
+
 /** POST /api/booking — the server re-checks availability against the database
  *  before writing, so a stale tab can never double-book a slot. */
 export async function POST(request: Request) {
@@ -102,7 +114,11 @@ export async function POST(request: Request) {
     const { total, dp } = priceOf(pkg, addonTotal, paymentSettings.dpPercent);
 
     const kode = await createBooking(
-      { ...data, whatsapp: normaliseWa(data.whatsapp) },
+      {
+        ...data,
+        whatsapp: normaliseWa(data.whatsapp),
+        sumber: data.sumber || sourceFromReferer(request),
+      },
       pkg,
       { total, dp },
     );

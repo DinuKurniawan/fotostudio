@@ -187,6 +187,13 @@ export const IconDownload = (p: IconProps) => (
   </Base>
 );
 
+export const IconPrinter = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M7 9V4h10v5M7 18H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" />
+    <rect x="7" y="14" width="10" height="7" rx="1" />
+  </Base>
+);
+
 export const IconMoney = (p: IconProps) => (
   <Base {...p}>
     <rect x="2.5" y="6" width="19" height="12" rx="3" />

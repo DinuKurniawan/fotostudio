@@ -162,6 +162,7 @@ model Booking {
   paymentStatus PaymentStatus @default(UNPAID)
   catatan       String?
   kodePromo     String?
+  sumber        String?
 
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt

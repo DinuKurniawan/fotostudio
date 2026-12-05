@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import {
   computeAvailability,
+  normaliseSumber,
   occupiedStarts,
   suggestSlots,
   type Availability,
@@ -243,6 +244,7 @@ export async function createBooking(
             dp: price.dp,
             catatan: data.catatan || null,
             kodePromo: data.kodePromo || null,
+            sumber: normaliseSumber(data.sumber),
           },
         });
       }, SLOT_TX_OPTIONS);
